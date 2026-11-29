@@ -67,7 +67,7 @@ The FRM header is always `0x3E` bytes. Offsets in the header's direction table a
 | `0x000A` | 12 | `int16[6]` | `x_offsets` | Base X offset for rotations 0 through 5. |
 | `0x0016` | 12 | `int16[6]` | `y_offsets` | Base Y offset for rotations 0 through 5. |
 | `0x0022` | 24 | `uint32[6]` | `data_offsets` | Offset of the first frame record for each rotation, relative to file offset `0x3E`. |
-| `0x003A` | 4 | `uint32` | `frame_area_size` | Total byte size of the serialized frame area. CE tolerates malformed files with this value set to zero by using the file size as a fallback. |
+| `0x003A` | 4 | `int32` in CE | `frame_area_size` | Declared frame-area length in bytes. This can differ from the payload length of an individual file. See [Validation Rules](#validation-rules). |
 
 ## Frame Record Layout
 
@@ -77,7 +77,7 @@ Every stored frame starts with a 12-byte frame header followed by `size` bytes o
 |---|---|---|---|---|
 | `0x00` | 2 | `uint16` | `width` | Frame width in pixels. |
 | `0x02` | 2 | `uint16` | `height` | Frame height in pixels. |
-| `0x04` | 4 | `uint32` | `size` | Number of pixel bytes. Normally `width * height`. |
+| `0x04` | 4 | `uint32` | `size` | Number of pixel bytes. The preferred CE reader requires `width * height`. |
 | `0x08` | 2 | `int16` | `x` | Per-frame X offset from the previous/current animation position. |
 | `0x0A` | 2 | `int16` | `y` | Per-frame Y offset from the previous/current animation position. |
 | `0x0C` | `size` | `uint8[]` | `pixels` | Palette indexes. |
@@ -189,27 +189,31 @@ A strict FRM reader should check at least these conditions:
 
 - `version` is normally `4`.
 - `frames_per_direction` is greater than zero.
-- Each unique `data_offsets` entry points inside the frame area.
-- Each frame has enough bytes for its 12-byte header and pixel payload.
-- `size` should equal `width * height` for normal Fallout art.
-- The serialized unique directions should not read beyond `frame_area_size` or the file size.
+- Direction offsets are non-decreasing and fall within the payload boundary. Consecutive equal offsets share frame records.
+- Each frame has a complete 12-byte header followed by exactly `width * height` pixel bytes, as recorded in `size`.
+- A direction's frames fit before the next distinct direction offset, or before the payload boundary for the final direction.
 - Pixel indexes are bytes, so every value is already in `0..255`; interpretation depends on the active palette.
 
-For compatibility, a reader may choose to tolerate `frame_area_size = 0`. Fallout 2 CE handles this by substituting the file size before allocating its art-cache block, a workaround added for malformed mod files.
+In `fallout2-ce/fallout2-ce` at `93feb5df`, a known file length sets the payload boundary at `file_length - 0x3E` bytes from the start of the frame area. CE rejects a negative declared size and uses the measured payload for any nonnegative declaration, including zero. Split directional files (`.fr0` through `.fr5`) can repeat the aggregate size of all six files in each header. Some Resurrection FRMs declare only the first rotation's size. Using the measured payload handles both cases.
+
+For a gzip stream whose decompressed length is unavailable, CE requires a positive `frame_area_size` and uses that as the payload boundary. Each frame header and its pixels must still be readable in full. [CE header reader](https://github.com/fallout2-ce/fallout2-ce/blob/93feb5df89835d3d2d579d119c63ab4a6d5ea7ff/src/art.cc#L1095-L1137) and [per-direction frame reads](https://github.com/fallout2-ce/fallout2-ce/blob/93feb5df89835d3d2d579d119c63ab4a6d5ea7ff/src/art.cc#L1466-L1485).
 
 ## Reading Algorithm
 
 ```text
 read header
 base = 0x3E
+payload_end = base + payload_length  # use the boundary from Validation Rules
 for rotation in 0..5:
     if rotation != 0 and data_offsets[rotation] == data_offsets[rotation - 1]:
         reuse previous rotation frames
         continue
 
+    end = base + next distinct direction offset, or payload_end for the last direction
     seek base + data_offsets[rotation]
     for frame in 0..frames_per_direction - 1:
-        read width, height, size, x, y
+        require 12 bytes before end, then read width, height, size, x, y
+        require size == width * height and size bytes available before end
         read size bytes of pixels
 ```
 

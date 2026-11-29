@@ -2,9 +2,18 @@ using System.Text;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-return SiteOptions.TryParse(args, Directory.GetCurrentDirectory(), out var options, out var error)
-    ? new SiteGenerator(options).Run()
-    : PrintUsage(error);
+if (!SiteOptions.TryParse(args, Directory.GetCurrentDirectory(), out var options, out var error))
+    return PrintUsage(error);
+
+try
+{
+    return new SiteGenerator(options).Run();
+}
+catch (InvalidOperationException exception)
+{
+    Console.Error.WriteLine(exception.Message);
+    return 1;
+}
 
 static int PrintUsage(string? error)
 {
@@ -135,6 +144,9 @@ internal sealed class SiteGenerator(SiteOptions options)
     private static readonly string[] RootFilePatterns = ["*.css", "*.sym", "*.txt"];
     private static readonly string[] PassthroughDirectories = ["img", "highslide", "symbols"];
     private static readonly string[] ExcludedDirectoryNames = [".git", "content", "tools", "_site"];
+    private const string OutputMarker = ".fodocs-output";
+    private static readonly StringComparison PathComparison =
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     public int Run()
     {
@@ -144,12 +156,16 @@ internal sealed class SiteGenerator(SiteOptions options)
             return 1;
         }
 
+        ValidateOutputDirectory();
+        var pages = LoadPages();
+        var layout = LoadLayout();
         documentationUpdated = DocumentationDate.Resolve(options);
         PrepareOutputDirectory();
         CopyLegacySiteFiles();
+        var viewers = Path.Combine(options.Content.FullName, "viewers");
+        if (Directory.Exists(viewers))
+            CopyDirectory(viewers, Path.Combine(options.Output.FullName, "viewers"));
 
-        var pages = LoadPages();
-        var layout = LoadLayout();
         foreach (var page in pages)
         {
             WritePage(page, layout);
@@ -160,23 +176,59 @@ internal sealed class SiteGenerator(SiteOptions options)
         return 0;
     }
 
-    private void PrepareOutputDirectory()
+    private void ValidateOutputDirectory()
     {
-        if (options.Clean && options.Output.Exists)
-        {
-            var rootPath = EnsureTrailingSeparator(options.Root.FullName);
-            var outputPath = EnsureTrailingSeparator(options.Output.FullName);
-            if (!outputPath.StartsWith(rootPath, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(rootPath, outputPath, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidOperationException(
-                    $"Refusing to clean output directory outside the repository root: {options.Output.FullName}");
-            }
+        var root = EnsureTrailingSeparator(options.Root.FullName);
+        var output = EnsureTrailingSeparator(options.Output.FullName);
+        var physicalOutput = PhysicalDirectoryPath(options.Output);
+        if (PhysicalDirectoryPath(options.Root).StartsWith(physicalOutput, PathComparison) ||
+            (options.Clean && !output.StartsWith(root, PathComparison)))
+            throw new InvalidOperationException($"Output must be a separate directory; cleaning requires a directory beneath {root}");
 
-            options.Output.Delete(recursive: true);
+        // Check even when building incrementally: copying img into img/out would recurse.
+        string[] protectedDirectories = ["content", "tools", ".git", ".fodocs-cache", .. PassthroughDirectories];
+        var inputs = protectedDirectories.Select(name => Path.Combine(root, name)).Append(options.Content.FullName);
+        foreach (var source in inputs)
+        {
+            var input = EnsureTrailingSeparator(source);
+            var physicalInput = PhysicalDirectoryPath(new DirectoryInfo(input));
+            if (input.StartsWith(output, PathComparison) || output.StartsWith(input, PathComparison) ||
+                physicalInput.StartsWith(physicalOutput, PathComparison) || physicalOutput.StartsWith(physicalInput, PathComparison))
+                throw new InvalidOperationException($"Output directory {output} overlaps source directory {input}");
         }
 
+        for (var directory = options.Output; directory != null; directory = directory.Parent)
+        {
+            if (EnsureTrailingSeparator(directory.FullName).Equals(root, PathComparison)) break;
+            if (directory.LinkTarget != null)
+                throw new InvalidOperationException($"Output path passes through a linked directory: {directory.FullName}");
+        }
+    }
+
+    private static string PhysicalDirectoryPath(DirectoryInfo directory)
+    {
+        if (directory.LinkTarget != null && directory.ResolveLinkTarget(true) is DirectoryInfo target)
+            return PhysicalDirectoryPath(target);
+        if (directory.Parent is null) return EnsureTrailingSeparator(directory.FullName);
+        return EnsureTrailingSeparator(Path.Combine(PhysicalDirectoryPath(directory.Parent), directory.Name));
+    }
+
+    private void PrepareOutputDirectory()
+    {
+        var isCustom = !Path.TrimEndingDirectorySeparator(options.Output.FullName)
+            .Equals(Path.Combine(options.Root.FullName, "_site"), PathComparison);
+        var marker = Path.Combine(options.Output.FullName, OutputMarker);
+        var empty = !options.Output.Exists || !options.Output.EnumerateFileSystemInfos().Any();
+        if (options.Clean && !empty)
+        {
+            if (isCustom && !Directory.Exists(marker))
+                throw new InvalidOperationException($"Refusing to clean a nonempty custom output directory without {OutputMarker}: {options.Output.FullName}");
+            options.Output.Delete(recursive: true);
+        }
         options.Output.Create();
+        // An empty marker directory stays out of published files. Never adopt a populated custom directory.
+        if (isCustom && (empty || options.Clean))
+            Directory.CreateDirectory(marker);
     }
 
     private void CopyLegacySiteFiles()
@@ -207,12 +259,18 @@ internal sealed class SiteGenerator(SiteOptions options)
             return [];
         }
 
-        return pagesDirectory
-            .EnumerateFiles("*.md", SearchOption.AllDirectories)
-            .Where(file => !file.Name.StartsWith('_'))
-            .Select(file => MarkdownPage.Load(file, pagesDirectory))
-            .Select(page => page.Render(options.Content))
-            .ToList();
+        var sources = new Dictionary<string, FileInfo>(StringComparer.OrdinalIgnoreCase);
+        var pages = new List<GeneratedPage>();
+        foreach (var file in pagesDirectory.EnumerateFiles("*.md", SearchOption.AllDirectories))
+        {
+            if (file.Name.StartsWith('_')) continue;
+            var page = MarkdownPage.Load(file, pagesDirectory);
+            var path = GetSafeOutputPath(page.Metadata.OutputPath);
+            if (!sources.TryAdd(path, file))
+                throw new InvalidOperationException($"Conflicting output '{Path.GetRelativePath(options.Output.FullName, path)}' from '{sources[path].FullName}' and '{file.FullName}'.");
+            pages.Add(page.Render(options.Content));
+        }
+        return pages;
     }
 
     private string LoadLayout()
@@ -271,10 +329,13 @@ internal sealed class SiteGenerator(SiteOptions options)
 
         var outputPath = Path.GetFullPath(Path.Combine(options.Output.FullName, relativeOutputPath));
         var outputRoot = EnsureTrailingSeparator(options.Output.FullName);
-        if (!outputPath.StartsWith(outputRoot, StringComparison.OrdinalIgnoreCase))
+        if (!outputPath.StartsWith(outputRoot, PathComparison))
         {
             throw new InvalidOperationException($"Page output path escapes the output directory: {relativeOutputPath}");
         }
+        if (EnsureTrailingSeparator(outputPath).StartsWith(
+            EnsureTrailingSeparator(Path.Combine(outputRoot, OutputMarker)), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"Page output path uses the generator ownership marker: {relativeOutputPath}");
 
         return outputPath;
     }
@@ -1103,8 +1164,31 @@ internal static partial class MarkdownRenderer
     private static bool LooksLikeTableRow(string line) =>
         line.Trim().Contains('|', StringComparison.Ordinal);
 
-    private static IReadOnlyList<string> SplitTableCells(string line) =>
-        line.Trim().Trim('|').Split('|').Select(cell => cell.Trim()).ToList();
+    private static IReadOnlyList<string> SplitTableCells(string line)
+    {
+        var row = line.Trim();
+        var cells = new List<string>();
+        var start = row.StartsWith('|') ? 1 : 0;
+        for (var i = start; i < row.Length; i++)
+        {
+            if (row[i] == '\\' && i + 1 < row.Length)
+            {
+                i++;
+            }
+            else if (row[i] == '`')
+            {
+                var closing = InlineMarkdownRenderer.FindClosingBackticks(row, i, out var length);
+                i = (closing >= 0 ? closing : i) + length - 1;
+            }
+            else if (row[i] == '|')
+            {
+                cells.Add(row[start..i].Trim());
+                start = i + 1;
+            }
+        }
+        if (start < row.Length) cells.Add(row[start..].Trim());
+        return cells;
+    }
 
     private static string RenderInline(string text) => InlineMarkdownRenderer.Render(text);
 

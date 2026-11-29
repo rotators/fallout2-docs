@@ -775,7 +775,7 @@ enum QueueType : long
 };
 ```
 
-From [https://github.com/phobos2077/sfall/blob/master/sfall/FalloutEngine/Structs.h](https://github.com/phobos2077/sfall/blob/master/sfall/FalloutEngine/Structs.h)
+From [https://github.com/sfall-team/sfall/blob/master/sfall/FalloutEngine/Structs.h](https://github.com/sfall-team/sfall/blob/master/sfall/FalloutEngine/Structs.h)
 
 ```c
 struct GameObject;

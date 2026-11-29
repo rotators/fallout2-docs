@@ -74,7 +74,7 @@ table {
     border-collapse: collapse;
     box-sizing: border-box;
     display: block;
-    margin: 3px;
+    margin: 3px 0;
     max-width: 100%;
     overflow-x: auto;
     padding: 3px;
@@ -281,6 +281,37 @@ pre code {
     image-rendering: pixelated;
 }
 
+.binary-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.binary-controls label { display: grid; gap: 4px; min-width: 0; max-width: 100%; }
+.binary-controls select, .binary-controls button {
+    background: #243129;
+    border: 1px solid #6b786c;
+    border-radius: 3px;
+    color: #eee;
+    font: inherit;
+    padding: 5px 10px;
+}
+.binary-viewer canvas {
+    display: block;
+    width: min(100%, 640px);
+    height: auto;
+    image-rendering: pixelated;
+    cursor: crosshair;
+}
+#automap-panel canvas { width: min(100%, 400px); }
+.binary-viewer canvas[hidden] { display: none; }
+.binary-viewer output { display: block; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.automap-legend span::before {
+    content: "";
+    display: inline-block;
+    width: .8em;
+    height: .8em;
+    margin-right: .35em;
+    background: #47d994;
+}
+.automap-legend span:nth-child(2)::before { background: #b9975b; }
+.automap-legend span:nth-child(3)::before { background: #c289c4; }
+
 .acm-player {
     background: #111;
     border: 1px solid #535b5aba;
@@ -484,7 +515,7 @@ html { scroll-padding-top: 80px; }
 .site-brand { font-weight: bold; white-space: nowrap; }
 #site-nav { display: flex; gap: 8px; }
 .nav-group { position: relative; }
-.nav-group summary { cursor: pointer; padding: 10px; border-radius: 3px; }
+.nav-group summary { cursor: pointer; padding: 12px 10px; border-radius: 3px; min-height: 44px; box-sizing: border-box; }
 .nav-group.active > summary, .nav-group a[aria-current] { color: #f49205; background: #263126; }
 .nav-group ul {
     position: absolute;
@@ -500,7 +531,7 @@ html { scroll-padding-top: 80px; }
     border: 1px solid #535b5a;
     box-shadow: 0 8px 20px #0008;
 }
-.nav-group a { display: block; padding: 8px 10px; }
+.nav-group a { display: block; padding: 12px 10px; min-height: 44px; box-sizing: border-box; }
 .site-header :focus-visible, .skip-link:focus-visible { outline: 2px solid #f49205; outline-offset: 2px; }
 .browse-toggle { display: none; background: #263126; color: #e0e0e0; border: 1px solid #535b5a; font: inherit; padding: 10px; cursor: pointer; }
 .skip-link { position: fixed; top: -100px; left: 16px; z-index: 40; padding: 12px; background: #11170f; }
@@ -567,4 +598,19 @@ html { scroll-padding-top: 80px; }
 }
 @media (max-width: 440px) {
     .format-menu { grid-template-columns: 1fr; }
+}
+
+/* Keep prose within the viewport; preserve horizontal scrolling for data. */
+#main { min-width: 0; }
+#main p, #main li, #main h1, #main h2, #main h3 { overflow-wrap: anywhere; }
+#main p code, #main li code { white-space: normal; }
+#main pre code { white-space: pre; overflow-wrap: normal; }
+#main img { max-width: 100%; height: auto; }
+.canvas-wrap { box-sizing: border-box; }
+.viewer-controls > *, .acm-player-controls > * { min-width: 0; }
+:focus-visible { outline: 2px solid #f49205; outline-offset: 2px; }
+@media (max-width: 700px) {
+    #site-nav { max-height: calc(100dvh - 88px); overscroll-behavior: contain; }
+    .site-brand { white-space: normal; }
+    .floating-toc a, .index-toc a { padding: 8px 0; }
 }

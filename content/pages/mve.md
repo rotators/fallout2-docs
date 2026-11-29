@@ -30,7 +30,7 @@ For the separate FRM-based slideshow and death narration tables, see [Ending Con
 
 ## Fallout Lookup
 
-Fallout 2 CE keeps a fixed movie-name table for the shipped Fallout 2 movies:
+These are the 17 shipped movie slots and their default filenames. In the preferred CE fork, `[movies] movie1` through `movie32` can assign filenames to zero-based script slots 0 through 31. See [CE movie configuration](content_config.html#sound-and-movies).
 
 | Index | File | Typical use |
 |---|---|---|
@@ -51,6 +51,8 @@ Fallout 2 CE keeps a fixed movie-name table for the shipped Fallout 2 movies:
 | `14` | `artimer3.mve` | Arroyo timer movie 3. |
 | `15` | `artimer4.mve` | Arroyo timer movie 4. |
 | `16` | `credits.mve` | Credits. |
+
+For example, `[movies] movie2=prologue.mve` assigns a replacement to script ID `1`. The configured basename determines the movie and subtitle paths, while the slot still selects `introsub.pal`. See the [French subtitle example](sve.html#fallout-lookup).
 
 The Fallout 2 CE lookup order is:
 

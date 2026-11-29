@@ -26,16 +26,8 @@ internal static class InlineMarkdownRenderer
             }
             if (c == '`')
             {
-                var length = RunLength(text, i);
-                var end = i + length;
-                while (end < text.Length)
-                {
-                    if (text[end] != '`') { end++; continue; }
-                    var closingLength = RunLength(text, end);
-                    if (closingLength == length) break;
-                    end += closingLength;
-                }
-                if (end < text.Length)
+                var end = FindClosingBackticks(text, i, out var length);
+                if (end >= 0)
                 {
                     var code = text[(i + length)..end].Replace('\n', ' ');
                     if (code.StartsWith(' ') && code.EndsWith(' ') && code.Any(ch => ch != ' '))
@@ -108,6 +100,19 @@ internal static class InlineMarkdownRenderer
         foreach (var token in tokens)
             output.Append(token.Before).Append(token.Marker == '\0' ? token.Html : new string(token.Marker, token.Count)).Append(token.After);
         return output.ToString();
+    }
+
+    internal static int FindClosingBackticks(string text, int start, out int length)
+    {
+        length = RunLength(text, start);
+        var next = text.IndexOf('`', start + length);
+        while (next >= 0)
+        {
+            var closingLength = RunLength(text, next);
+            if (closingLength == length) return next;
+            next = text.IndexOf('`', next + closingLength);
+        }
+        return -1;
     }
 
     private static int RunLength(string text, int start)

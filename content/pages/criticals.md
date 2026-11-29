@@ -351,4 +351,4 @@ Failure entries also have no `Message` or `FailMessage` member. Combat output is
 - [Fallout 2 CE `proto_types.h`](https://github.com/fallout2-ce/fallout2-ce/blob/main/src/proto_types.h) for kill-type ids and the sfall extended kill-type count.
 - [Fallout 2 CE `obj_types.h`](https://github.com/fallout2-ce/fallout2-ce/blob/main/src/obj_types.h) for damage flag integer values.
 - [The Fallout Wiki critical hit table article](https://fallout.wiki/wiki/Critical_Hit_Tables) for the public table legend and vanilla executable-table interpretation.
-- [sfall combat scripting documentation](https://sfall.bgforge.net/combat/) for runtime critical-table script APIs.
+- [sfall combat scripting documentation](https://sfall-team.github.io/sfall/combat/) for runtime critical-table script APIs.

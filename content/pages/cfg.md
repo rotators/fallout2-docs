@@ -15,10 +15,13 @@ This page documents the shared parser behavior, the main game configuration keys
 
 ## Config Files
 
+The modern fork's resource-loaded `config\game.cfg` and `config\game#patch.cfg` have a dedicated [CE Content Configuration](content_config.html) reference, including shipped keys, selective migration, and version-specific parser behavior. They are distinct from user/runtime `fallout2.cfg`.
+
 | File | Typical location | Role |
 |---|---|---|
 | `fallout2.cfg` | Game directory. | Main game settings: resource paths, language, preferences, sound, debug, and saved options-menu state. |
 | `mapper2.cfg` | Mapper directory. | Mapper variant of the main game config. Uses the same parser plus `[mapper]` keys. |
+| [Map toolbar CFG](#binary-map-toolbar-files) | `maps\<map name>.cfg` | Binary editor state for the six object toolbars. |
 | `ddraw.ini` | Game directory. | sfall configuration. CE reads a compatibility subset; classic sfall supports many more options. |
 | `f2_res.ini` | Game directory or high-resolution patch config location. | Resolution, fullscreen/windowed behavior, movie/static-screen scaling, and high-resolution patch options. |
 | `art\cuts\*.cfg` | Beside matching [MVE](mve.html) movie files, loose or inside DAT. | Movie palette fade effects keyed by movie frame number. |
@@ -177,6 +180,10 @@ The `master_dat`, `master_patches`, `critter_dat`, and `critter_patches` keys co
 
 `[Misc] BooksFile` selects the loose [skill-book configuration](books.html), including custom PID, skill, and `proto.msg` reading-message mappings. sfall and CE differ in duplicate handling and empty replacement behavior; see that page before overriding vanilla books.
 
+In Windows sfall, `[Misc] SkillsFile` selects [Skills.ini](skills.html), which defines SPECIAL weights, skill point costs and tagged-skill bonuses.
+
+Two other Windows sfall settings select character configuration files. `[Misc] DerivedStats` loads [Stats.ini](stats.html) for derived values such as maximum AP and HP. `[Misc] PerksFile` loads [Perks.ini](perks.html) for perk eligibility, effects and trait overrides.
+
 `ddraw.ini` is sfall's main configuration file. Full sfall has many settings; Fallout 2 CE currently initializes and consumes a compatibility subset, mostly under `[Misc]` and `[Scripts]`.
 
 | Section | Keys recognized by CE source |
@@ -224,6 +231,23 @@ WINDOWED=1
 High-resolution patch documentation describes additional sections such as `[MAIN]`, `[EFFECTS]`, `[HI_RES_PANEL]`, `[MOVIES]`, `[MAPS]`, `[IFACE]`, `[MAINMENU]`, `[STATIC_SCREENS]`, and `[OTHER_SETTINGS]`. CE currently also reads `[STATIC_SCREENS] SPLASH_SCRN_SIZE` when displaying RIX splash screens: `0` keeps original size, `1` scales while preserving aspect ratio, and `2` stretches to fill the screen.
 
 Because `f2_res.ini` is used by multiple patches and runtime layers, treat it as an extension config rather than a single stable game-data schema. Document the target patch/runtime version whenever a mod requires specific keys.
+
+## Binary map toolbar files
+
+The Fallout 2 mapper derives a toolbar filename from the map header name. For example, `maps\ARVILL2.CFG` accompanies `ARVILL2.MAP`. Route files by directory and purpose before applying the INI parser. The toolbar file stores the editor's art-list position and bookmarks separately from the [MAP](map.html) and from the mapper's own text configuration.
+
+There is no header. The original PC mapper writes six consecutive 48-byte records (288 bytes total). In order, they belong to items, critters, scenery, walls, tiles and miscellaneous objects. Record number `n` begins at `n * 0x30`. Read each word as a little-endian signed 32-bit integer for the shipped PC files. CE reads and writes the entire native structure array.
+
+| Offset in record | Original Fallout 2 mapper | fallout2-ce/fallout2-ce at `93feb5d` |
+|---|---|---|
+| `0x00` | Toolbar scroll offset for this object type | Same |
+| `0x04` | Selection state, observed as −1 when cleared | Bookmark 0 |
+| `0x08–0x28` | Bookmarks 0 through 8 | Bookmarks 1 through 9 |
+| `0x2C` | Bookmark 9 | Padding |
+
+In the original mapper disassembly, `mapper_save_toolbar_` writes six records from `toolbar_info` at `0x559758`. The bookmark click handler reads ten words starting at `0x559760` for each record. The CE revision declares its bookmarks immediately after the scroll offset. Choose the bookmark layout from the target mapper. Both layouts have the same length. [CE record declaration](https://github.com/fallout2-ce/fallout2-ce/blob/93feb5df89835d3d2d579d119c63ab4a6d5ea7ff/src/mapper/mapper.cc#L260-L265) · [CE toolbar reader and writer](https://github.com/fallout2-ce/fallout2-ce/blob/93feb5df89835d3d2d579d119c63ab4a6d5ea7ff/src/mapper/mapper.cc#L2255-L2296)
+
+All 18 inspected Fallout 2 `maps\*.cfg` files are 288 bytes. In `ARVILL2.CFG`, every record begins with zero followed by `FF FF FF FF`. In `GECKSETL.CFG`, bytes `6A 00 00 00` at file offset `0x30` set the critter toolbar offset to 106. An editor changing just that position can patch those four bytes and round-trip the remaining 284 unchanged.
 
 ## Movie CFG Sidecars
 

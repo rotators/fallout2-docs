@@ -14,9 +14,11 @@ In addition to the theme characters `combat.gcd`, `stealth.gcd`, and `diplomat.g
 
 Some of the derived stats from the file are not used but rather calculated by the engine instead.
 
-All numeric fields are signed 32-bit integers stored in big-endian byte order. The file begins with the same `CritterProtoData` block used by critter PRO files: flags, 35 base stats, 35 bonus stats, 18 skill bonuses, body type, experience, kill type, and natural damage type. After that, GCD stores the 32-byte player name, four tagged skill indexes, two selected trait indexes, and remaining character points.
+All numeric fields are big-endian signed 32-bit integers. Both games start with the same fields as their respective critter [PRO](pro.html) records. They share offsets through kill type at `0x16C`. Fallout 2 adds one word for natural damage type before the name. Select the layout for the target game when reading or writing a profile.
 
 ### Structure
+
+The offsets below apply to both games. The derived-stat and skill formulas in the Values column describe Fallout 2.
 
 | Offset | Meaning | Values |
 |---|---|---|
@@ -119,16 +121,53 @@ All numeric fields are signed 32-bit integers stored in big-endian byte order. T
 | 0x164 | Body type. The engine resets this to 0 after loading the player character. | 0 = biped |
 | 0x168 | Experience value from the critter proto block. The engine resets this to 0 after loading the player character. | Usually 0 |
 | 0x16C | Kill type from the critter proto block. The engine resets this to 0 after loading the player character. | Usually 0 |
-| 0x170 | Natural damage type. This is the unarmed/native damage type field from critter protos. For the player, `proto_dude_init` resets it to 0 after loading. | 0 = normal |
-| **Other** |  |  |
-| 0x174-0x193 | Character name | 0 to 32 characters, padded with zeroes |
-| 0x194 | First tagged skill | 0 to 17 |
-| 0x198 | Second tagged skill | 0 to 17 |
-| 0x19C | Third tagged skill | 0 to 17 |
-| 0x1A0 | Fourth tagged skill (This stays default value unless GCD was edited manually outside of the game.) | 0 to 17, default is -1 (`FF FF FF FF`) |
-| 0x1A4 | First trait | 0 to 15, or -1 for none |
-| 0x1A8 | Second trait | 0 to 15, or -1 for none |
-| 0x1AC | Character points (for stats) | 0 to 70 - (ST+PE+EN+CH+IN+AG+LK) |
+
+### Game-specific offsets after kill type
+
+| Field | Fallout 1 offset | Fallout 2 offset | Encoding |
+|---|---|---|---|
+| Natural damage type | Absent | `0x170` | Critter's unarmed damage type, normally 0 for the player |
+| Character name | `0x170–0x18F` | `0x174–0x193` | Fixed 32-byte field, with zero padding for shorter names |
+| First tagged skill | `0x190` | `0x194` | Skill index 0–17, or −1 for an unused slot |
+| Second tagged skill | `0x194` | `0x198` | Same encoding |
+| Third tagged skill | `0x198` | `0x19C` | Same encoding |
+| Fourth tagged skill | `0x19C` | `0x1A0` | Usually unused (`FF FF FF FF`) |
+| First trait | `0x1A0` | `0x1A4` | Trait index 0–15, or −1 for none |
+| Second trait | `0x1A4` | `0x1A8` | Same encoding |
+| Remaining character points | `0x1A8` | `0x1AC` | Points available to spend on primary stats |
+| End of record | `0x1AC` (428 bytes) | `0x1B0` (432 bytes) | First byte after the final word |
+
+To check a reader against shipped data, open `premade\combat.gcd`. The Fallout 1 file is 428 bytes and has `Max Stone` at `0x170`. The Fallout 2 file is 432 bytes and has `Narg` at `0x174`.
+
+## CGCD character.txt
+
+CGCD reads a text definition and writes a binary character profile. Start from the complete upstream `character.txt` because the writer looks up every key in the table below. Use its lowercase key names, spaces around `=`, one value per assignment, and `//` for line comments. Use decimal integers and a single ASCII word for the name. The tokenizer takes only the first value token, and later assignments to a key replace earlier ones. [Input template](https://github.com/rotators/cgcd/blob/e5bcc69a40aaa555cc56a76dd61b44dad44ca4fe/character.txt) · [Tokenizer and assignment parser](https://github.com/rotators/cgcd/blob/e5bcc69a40aaa555cc56a76dd61b44dad44ca4fe/Program.cs#L32-L196)
+
+| Required keys | Destination in the output |
+|---|---|
+| `st`, `pe`, `en`, `ch`, `in`, `ag`, `lk` | Seven primary stats, in order, starting at `0x04`. |
+| `age`, `gender` | Base stats at `0x88` and `0x8C`. |
+| `sk_0` through `sk_17` | Eighteen skill bonuses starting at `0x11C`. Supply all eighteen, including zero bonuses. |
+| `name` | ASCII name starting at `0x174`. The writer pads shorter names to 32 bytes. Keep it within 32 bytes because longer names shift every following field. |
+| `tag_1` through `tag_4` | Four skill indexes starting at `0x194`. An unused slot is encoded as −1. The writer accepts −1 for each slot. |
+| `trait_1`, `trait_2` | Two trait indexes starting at `0x1A4`, with −1 for an unused slot. |
+| `char_points` | Unspent primary-stat points at `0x1AC`. |
+| `style` | Appearance-mod style at `0x1B4`, following a zero word at `0x1B0`. |
+
+For example, replace these lines in a copy of the supplied template, leaving its other assignments in place. Run `cgcd.exe character.txt Scout.gcd` to select the input and output explicitly.
+
+```text
+name = Scout
+sk_0 = 12
+tag_1 = 6
+trait_1 = -1
+char_points = 2
+style = 1
+```
+
+The result gives Small Guns a bonus of 12, tags First Aid in the first slot, and leaves the first trait unused. Numeric values are written as big-endian 32-bit words. The writer accepts values outside the template's suggested ranges, so check them against the target game's stat, skill and trait tables.
+
+With a name of at most 32 ASCII bytes, this CGCD revision writes **440 bytes**: the 432-byte Fallout 2 layout followed by the zero and style words. A tool exporting a stock Fallout 2 record can take the first 432 bytes. For a native Fallout 1 layout, copy bytes before `0x170`, skip the four-byte natural damage type, then copy `0x174` through `0x1AF` inclusive. That produces 428 bytes with the name at `0x170`. Check the character's stat and skill choices against Fallout 1 rules as well. [CGCD writer](https://github.com/rotators/cgcd/blob/e5bcc69a40aaa555cc56a76dd61b44dad44ca4fe/Program.cs#L189-L252)
 
 ## Tools
 
@@ -137,7 +176,8 @@ All numeric fields are signed 32-bit integers stored in big-endian byte order. T
 
 ## Source code
 
-- [Fallout 2 Community Edition GCD reader/writer](https://github.com/fallout2-ce/fallout2-ce/blob/main/src/critter.cc)
+- [Fallout 1 CE GCD reader and writer](https://github.com/alexbatalov/fallout1-ce/blob/f33143d0db9066d4c654464f66aba58871e4c81e/src/game/critter.cc#L909-L1032)
+- [Fallout 2 CE GCD reader and writer](https://github.com/fallout2-ce/fallout2-ce/blob/93feb5df89835d3d2d579d119c63ab4a6d5ea7ff/src/critter.cc#L1035-L1155)
 - [Fallout 2 Community Edition CritterProtoData structure](https://github.com/fallout2-ce/fallout2-ce/blob/main/src/proto_types.h)
 - [Fallout 2 Community Edition skill indexes](https://github.com/fallout2-ce/fallout2-ce/blob/main/src/skill_defs.h)
 - [Fallout 2 Community Edition trait indexes](https://github.com/fallout2-ce/fallout2-ce/blob/main/src/trait_defs.h)

@@ -360,11 +360,11 @@ These are the game-facing SSL operations. The "SSL name" column uses the names f
 | `0x80BE` | `target_obj` | `opGetTarget` |
 | `0x80BF` | `dude_obj` | `opGetDude` |
 | `0x80C0` | `obj_being_used_with` | `opGetObjectBeingUsed` |
-| `0x80C1` | `get_local_var` | `opGetLocalVar` |
+| `0x80C1` | `local_var` | `opGetLocalVar` |
 | `0x80C2` | `set_local_var` | `opSetLocalVar` |
-| `0x80C3` | `get_map_var` | `opGetMapVar` |
+| `0x80C3` | `map_var` | `opGetMapVar` |
 | `0x80C4` | `set_map_var` | `opSetMapVar` |
-| `0x80C5` | `get_global_var` | `opGetGlobalVar` |
+| `0x80C5` | `global_var` | `opGetGlobalVar` |
 | `0x80C6` | `set_global_var` | `opSetGlobalVar` |
 | `0x80C7` | `script_action` | `opGetScriptAction` |
 | `0x80C8` | `obj_type` | `opGetObjectType` |
@@ -851,7 +851,7 @@ Common Fallout game built-ins have the following practical stack contracts in Fa
 | `tile_distance_objs` | `(object1 object2 -- int)` | Distance between two objects, with elevation checks. |
 | `tile_num_in_direction` | `(origin rotation distance -- tile)` | Computes a tile in a hex direction. |
 | `tile_contains_pid_obj` | `(tile elevation pid -- object)` | Finds an object with a PID at a location. |
-| `get_local_var`, `get_map_var`, `get_global_var` | `(index -- value)` | Reads script-local, map, or game-global variable storage. |
+| `local_var`, `map_var`, `global_var` | `(index -- value)` | Reads script-local, map, or game-global variable storage. |
 | `set_local_var`, `set_map_var`, `set_global_var` | `(index value -- )` | Writes script-local, map, or game-global variable storage. |
 | `has_skill`, `using_skill` | `(object skill -- int)` | Skill value or skill state checks. |
 | `roll_vs_skill` | `(object skill modifier -- int)` | Performs a skill roll. |
@@ -1094,7 +1094,7 @@ Fallout 2's original script build pipeline used preprocessing before compilation
 - [Fallout 2 CE `interpreter_extra.cc`](https://github.com/fallout2-ce/fallout2-ce/blob/main/src/interpreter_extra.cc) - Fallout game-specific opcode registrations.
 - [Fallout 2 CE `scripts.cc`](https://github.com/fallout2-ce/fallout2-ce/blob/main/src/scripts.cc) - `scripts.lst` loading, procedure lookup, script IDs, script local counts, and MSG lookup behavior.
 - [Fallout2 Opcode Playground](https://fodev.net/files/fo2/opcodes/) - opcode index and historical opcode naming notes.
-- [int2ssl](https://github.com/phobos2077/int2ssl) - decompiler source/tooling reference for recovering SSL-like source from INT bytecode.
+- [int2ssl](https://github.com/sfall-team/int2ssl) - decompiler source/tooling reference for recovering SSL-like source from INT bytecode.
 - [sfall opcode list](https://github.com/sfall-team/sfall/blob/master/artifacts/scripting/sfall%20opcode%20list.md) - maintained list of sfall opcode numbers and function signatures.
 - [sfall scripting documentation](https://sfall-team.github.io/sfall/) - global scripts, hooks, arrays, sfall functions, and script extender behavior.
 - [sfall SSLC documentation](https://sfall-team.github.io/sfall/sslc/) - compiler compatibility notes and int2ssl support for sfall opcodes.

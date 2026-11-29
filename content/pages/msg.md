@@ -75,7 +75,7 @@ A compatible reader can be simple: repeatedly skip characters until `{`, read by
 | `text\<language>\game\pro_tile.msg` | Tile prototype names and descriptions. |
 | `text\<language>\game\pro_misc.msg` | Misc prototype names and descriptions. |
 | `text\<language>\dialog\*.msg` | Script dialogue files, loaded lazily from the script filename. |
-| `text\<language>\game\combatai.msg` | Combat AI floats referenced by [AI.TXT](ai_txt.html), `AIBDYMSG.TXT`, and `AIGENMSG.TXT`. |
+| `text\<language>\game\combatai.msg` | Combat AI floats selected by absolute IDs in [AI.TXT](ai_txt.html). The [combat dialogue tables](ai_txt.html#combat-dialogue-tables) list block-relative end offsets. |
 | `text\<language>\game\combat.msg` | General combat messages, including message ids referenced by [critical hit tables](criticals.html). |
 | `text\<language>\game\item.msg` | Shared item-system strings. Skill-book reading messages instead use `proto.msg`; see [BooksFile](books.html). |
 | `text\<language>\game\stat.msg`, `skill.msg`, `perk.msg`, `trait.msg` | Displayed names and descriptions for character stats, skills, perks, and traits. |

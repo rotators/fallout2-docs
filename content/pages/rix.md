@@ -12,6 +12,25 @@ RIX files are ColoRIX indexed bitmap images. Fallout and Fallout 2 use a narrow 
 
 The wider ColoRIX format can describe several palette and storage variants, including compressed or planar data. Fallout's splash loader expects the simple VGA form: a `RIX3` signature, little-endian dimensions, a 256-color palette, and one linear byte per pixel. For Fallout modding tools, support that subset first.
 
+## Splash preview
+
+Choose a local RIX or try the sample strip. Its outer bands use stored indexes 0 and 255. Switch views, then click a pixel or focus the image and use the arrow keys. VGA RGB shows the original six-bit palette entry; RGB8 shows the color drawn in the selected view. The preview accepts linear VGA images up to 4,096 pixels per side.
+
+```raw-html
+<section class="viewer-panel binary-viewer" id="rix-viewer" aria-label="RIX splash preview">
+    <div class="binary-controls">
+        <label>RIX file <input type="file" accept=".rix"></label>
+        <label>Palette view <select><option value="stored">Stored image</option><option value="ce">CE display</option></select></label>
+        <button type="button">Load sample</button>
+    </div>
+    <p role="status"></p>
+    <canvas width="160" height="48" tabindex="0" aria-label="Splash pixels. Use arrow keys to inspect a pixel."></canvas>
+    <output aria-live="polite"></output>
+</section>
+<script src="viewers/inspector.js" defer></script>
+<script src="viewers/rix.js" defer></script>
+```
+
 ## Where Fallout Uses It
 
 Fallout 2 CE looks for splash files named `splashN.rix`, where `N` is the current splash index. It searches up to ten possible indexes, wrapping from `9` back to `0`, and displays the first existing file. English games use:
@@ -22,7 +41,7 @@ art\splash\splash1.rix
 ...
 ```
 
-For non-English languages, CE checks a localized folder first:
+CE chooses one splash directory from the configured language. For a non-English language it searches only the directory below. If all ten numbered files are absent, CE skips the splash.
 
 ```text
 art\<language>\splash\splashN.rix
@@ -128,7 +147,7 @@ A simple reader for Fallout RIX files can follow this process:
 6. Read exactly `width * height` pixel bytes.
 7. Convert each pixel index through the embedded palette.
 
-Fallout fades from black to the RIX palette, then blits the indexed pixel buffer. Modern engines may scale the image if the game is running at a non-640x480 resolution.
+Before showing the splash, CE copies stored palette entry 0 to entry 255, sets entry 0 to black, and exchanges pixel indexes 0 and 255. A stored index-0 pixel keeps its original RGB through display index 255. A stored index-255 pixel becomes black through display index 0. Other indexes keep their colors. The preview expands each six-bit channel with `(v << 2) | (v >> 4)` before drawing. [CE splash lookup and remapping](https://github.com/fallout2-ce/fallout2-ce/blob/93feb5df89835d3d2d579d119c63ab4a6d5ea7ff/src/game.cc#L1501-L1576).
 
 ## Validation Checklist
 
@@ -162,7 +181,7 @@ Fallout fades from black to the RIX palette, then blits the indexed pixel buffer
 ## Source References
 
 - [Fallout 2 CE `game.cc`](https://github.com/fallout2-ce/fallout2-ce/blob/main/src/game.cc) - splash filename search, `RIX3` signature check, palette read, pixel read, scaling behavior, and splash index range.
-- [RIX.TXT](https://www.fileformat.info/format/rix/spec/e384b123f2bf49108c71b7a3d595bfc8/view.htm) - original-style RIX header, palette type, storage type, and extension notes.
+- RIX.TXT - historical reference for the RIX header, palette type, storage type, and extension notes. Its former FileFormat.Info specification URL returned 404 on 2026-09-14; the separate summary below remains available.
 - [Encyclopedia of Graphics File Formats RIX summary](https://www.fileformat.info/format/rix/egff.htm) - broader ColoRIX family notes, palette/storage variants, and little-endian numeric format.
 - [The Fallout Wiki RIX File Format](https://fallout.wiki/wiki/RIX_File_Format) - Fallout-specific RIX splash-screen notes inherited from older modding documentation.
 - [Fallout 2 High Resolution Patch notes](https://falloutmods.fandom.com/wiki/Fallout_2_High_Resolution_Patch) - high-resolution patch context, including 8-bit BMP splash support in later versions.

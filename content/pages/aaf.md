@@ -85,15 +85,13 @@ The viewer below reads an uploaded `.aaf` file, validates the header and glyph d
 | 0x016 | 2 | unsigned short | Height, in pixels, of glyph 1. |
 | 0x018 | 4 | unsigned long | Offset of glyph 1, relative to the glyph data block at `0x080C`. |
 | 0x01C | (2 + 2 + 4) * (256 - 2) |  | Descriptions of glyphs 2 through 255, as described above. |
-| 0x80C | GLYPH-0-WIDTH * GLYPH-0-HEIGHT | byte = [0..9] | Pixel data for glyph 0. Pixels are stored left to right, then top to bottom. Each pixel is one byte in the range `0` through `9`. |
-| 0x080C + (GLYPH-0-WIDTH * GLYPH-0-HEIGHT) | GLYPH-1-WIDTH * GLYPH-1-HEIGHT | byte = [0..9] | Pixel data for glyph 1. |
-| 0x080C + (GLYPH-0-WIDTH * GLYPH-0-HEIGHT) + (GLYPH-1-WIDTH * GLYPH-1-HEIGHT) | ... | byte = [0..9] | Pixel data for glyphs 2 through 255, as described above. |
+| `0x080C + descriptor[i].offset` | `descriptor[i].width * descriptor[i].height` | byte = [0..9] | Bitmap for glyph `i`, where `i` is 0 through 255. Read rows from top to bottom and pixels within a row from left to right. |
 
 ### Parsing notes
 
 The `AAFF` signature identifies the file type. After the 12-byte header, the descriptor table always contains 256 entries and therefore always ends at `0x080C`. Descriptor offsets are relative to this glyph data block, not to the beginning of the file.
 
-Each glyph consumes `width * height` bytes. A NULL glyph has no pixel data of its own, and its offset can be the same as the next glyph with data, so readers should use width and height to decide whether to read pixels.
+Use each glyph's own descriptor to locate its pixels. For example, a descriptor with offset `0x20`, width `3`, and height `2` selects six bytes at file offsets `0x082C` through `0x0831` inclusive. A zero-width or zero-height glyph consumes no bytes and may share the next glyph's offset. [CE glyph rendering](https://github.com/fallout2-ce/fallout2-ce/blob/93feb5df89835d3d2d579d119c63ab4a6d5ea7ff/src/font_manager.cc#L407-L418).
 
 AAF stores glyph brightness, not final palette colors. At render time, the engine blends each non-zero pixel value with the selected text color.
 

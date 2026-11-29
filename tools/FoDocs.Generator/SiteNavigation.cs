@@ -4,10 +4,10 @@ internal static class SiteNavigation
 {
     private static readonly (string Title, string Pages)[] FormatCategories =
     [
-        ("Graphics and fonts", "frm|FRM artwork;pal|PAL palettes;fo_colors|Colors;rix|RIX images;msk|MSK masks;fon|FON fonts;aaf|AAF fonts"),
+        ("Graphics and fonts", "frm|FRM artwork;pal|PAL palettes;fo_colors|Colors;rix|RIX images;mapper_lbm|Mapper LBM artwork;msk|MSK masks;fon|FON fonts;aaf|AAF fonts"),
         ("Audio and video", "acm|ACM audio;lip|LIP speech;mve|MVE video"),
-        ("World and characters", "pro|PRO prototypes;map|MAP maps;gcd|GCD characters;bio|BIO biographies"),
-        ("Archives and game data", "dat|DAT archives;lst|LST lists;gam|GAM variables;cfg|CFG / INI configuration;savegame|Savegames;sve|SVE saves")
+        ("World and characters", "pro|PRO prototypes;mapper_targets|Mapper target files;map|MAP maps;automap|Automap database;gcd|GCD characters;bio|BIO biographies;karma|Karma and reputation;npcarmor|NPC armor appearance"),
+        ("Archives and game data", "dat|DAT archives;lst|LST lists;gam|GAM variables;cfg|CFG / INI configuration;drugs|sfall Drugs.ini;skills|sfall Skills.ini;stats|sfall Stats.ini;perks|sfall Perks.ini;selfrun|SDF / VCR demos;savegame|Savegames;sve|SVE saves")
     ];
 
     private static readonly (string Title, string Pages)[] Groups =

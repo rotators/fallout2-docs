@@ -55,8 +55,6 @@ changes made by a particular CE fork.
 For original executable offsets and historical tools, see
 [legacy reverse-engineering resources](legacy-reversing.html).
 
-<a id="modding"></a>
-
 ## Modding
 
 [Comprehensive Fallout 2 Modding Guide](https://f3mic.github.io/) - [source](https://github.com/F3mic/F3mic.github.io)
@@ -77,9 +75,10 @@ Browse by purpose. Each reference explains the format and its runtime difference
 | --- | --- | --- |
 | [AAF](aaf.html) | Interface fonts | [Fallout Service Box: Font Editor](https://fodev.net/files/mirrors/teamx-utils/FSB_0.21.rar) |
 | [FON](fon.html) | World-map fonts | [FON editor](https://fodev.net/files/mirrors/teamx-utils/fonedit1.0.rar) |
+| [MAPPER2.LBM](mapper_lbm.html) | Mapper interface bitmap and toolbar crop | IFF PBM image editor |
 | [FRM](frm.html) | Sprites and animation frames | [Titanium FRM browser](https://fodev.net/files/archive/fo2/Titanium%20FRM%20Browser%201.3%20%28en%29.zip), [Graphics viewer 1.36](https://fodev.net/files/mirrors/teamx-utils/viewer.rar) [and many others.](https://fodev.net/files/mirrors/teamx-utils/!_INDEX_en.html#graphics) |
 | [PAL/COL](pal.html) | Palettes and color lookup tables | [Fallout default color sheet](fo_colors.html) |
-| [RIX](rix.html) | Startup and splash images | [Graphics viewer 1.36 to load/save](https://fodev.net/files/mirrors/teamx-utils/viewer.rar) |
+| [RIX](rix.html) | Startup and splash images | [Splash preview](rix.html#splash-preview), [Graphics viewer 1.36 to load/save](https://fodev.net/files/mirrors/teamx-utils/viewer.rar) |
 
 ### Audio and video
 
@@ -97,10 +96,13 @@ See also [sound-effect lookup and SNDLIST.LST](sound_effects.html) for cache met
 | Format | Contents | Tools |
 | --- | --- | --- |
 | [SSL](ssl.html) | Script source language | [sfall SSLC](https://sfall-team.github.io/sfall/sslc/), [Fallout 2 script library](https://fallout.fandom.com/wiki/Fallout_2_script_library) |
-| [INT](int.html) | Compiled scripts | use int2ssl.exe included in [sfall modderspack](https://sourceforge.net/projects/sfall/files/Modders%20pack/modderspack_4.3.4.7z/download) to decompile or [source repo](https://github.com/phobos2077/int2ssl). |
+| [INT](int.html) | Compiled scripts | use int2ssl.exe included in [sfall modderspack](https://sourceforge.net/projects/sfall/files/Modders%20pack/modderspack_4.3.4.7z/download) to decompile or [source repo](https://github.com/sfall-team/int2ssl). |
 | [SCRIPTS.LST](scripts_lst.html) | Script registry | Text editor |
 | [MSG](msg.html) | Dialogue and interface text | Text editor |
 | [BIO](bio.html) | Premade character biographies | Text editor |
+| [AIGENMSG.TXT and AIBDYMSG.TXT](ai_txt.html#combat-dialogue-tables) | Combat taunts and hit-reaction message ranges | Text editor |
+| [Karma and reputation tables](karma.html) | Character-screen Karma entries and score thresholds | Text editor |
+| [Karma and reputation tables](karma.html) | Character-screen Karma entries and score thresholds | Text editor |
 | [Pip-Boy text](pipboy_txt.html) | Quests and holodisks | Text editor |
 | [Credits and quotes](credits.html) | Credits text and scrolling | Text editor |
 
@@ -109,35 +111,42 @@ See also [sound-effect lookup and SNDLIST.LST](sound_effects.html) for cache met
 | Format | Contents | Tools |
 | --- | --- | --- |
 | [MAP](map.html) | Location maps | [Patched BIS mapper](https://www.nma-fallout.com/resources/bis-mapper.55/) |
+| [Map toolbar CFG](cfg.html#binary-map-toolbar-files) | Per-map editor scroll positions and bookmarks | Hex editor |
+| [Mapper target files](mapper_targets.html) | Target ID allocation and per-prototype target records | Binary reader |
 | [MSK](msk.html) | World-map walk masks | [MSK tools](https://fodev.net/files/mirrors/teamx-utils/MSKTools.rar), [msk2bmp](https://fodev.net/files/mirrors/teamx-utils/msk2bmp.rar) |
 | [World-map configuration](worldmap_config.html) | Maps, cities, and terrain definitions | Text editor, [Fallout2 worldmap.txt interactive browser and parser](https://github.com/phobos2077/fallout2_worldmap) |
 | [Worldmap.dat](worldmap_dat.html) | Serialized world-map state | [Fallout2 worldmap.txt interactive browser and parser](https://github.com/phobos2077/fallout2_worldmap) |
+| [AUTOMAP.DB](automap.html) | Explored local maps by elevation | [Automap viewer](automap.html#automap-viewer) |
 | [Elevators.ini](elevators.html) | Elevator destinations and interfaces | Text editor |
 
 ### Game data and saves
+
+See [CE Content Configuration](content_config.html) for the modern fork's game.cfg defaults, patch precedence, and migration from legacy settings.
 
 | Format | Contents | Tools |
 | --- | --- | --- |
 | [DAT](dat.html) | Resource archives | [Dat Explorer 1.43](https://fodev.net/files/mirrors/teamx-utils/dat_explorer.rar), [many others](https://fodev.net/files/mirrors/teamx-utils/!_INDEX_en.html#dat) |
 | [LST](lst.html) | Indexed resource lists | Text editor |
-| [PRO](pro.html) | Object prototypes | [Fallout 2 - Proto Manager](https://www.nma-fallout.com/resources/fallout-2-proto-manager.73/) |
-| [GCD](gcd.html) | Premade character data | [CGCD](https://github.com/rotators/cgcd) |
-| [GAM](gam.html) | Game and map global variables | Text editor |
+| [PRO](pro.html) | Object prototypes and [weapon field offsets](pro.html#weapon-payload) | [Fallout 2 - Proto Manager](https://www.nma-fallout.com/resources/fallout-2-proto-manager.73/) |
+| [GCD](gcd.html) | Premade character data | [CGCD character.txt format](gcd.html#cgcd-character-txt) |
+| [GAM](gam.html) | Game and map global variables, including [Fallout 1 map VAR files](gam.html#fallout-1-map-var-files) | Text editor |
 | [AI.TXT](ai_txt.html) | Combat AI parameters | [Fallout 2 - Proto Manager](https://www.nma-fallout.com/resources/fallout-2-proto-manager.73/) |
 | [PARTY.TXT](party_txt.html) | Party members and combat controls | Text editor |
 | [CFG/INI](cfg.html) | Engine and mod configuration | Text editor |
 | [Critical hit tables](criticals.html) | Combat effects and overrides | Text editor, hex editor |
 | [Skill books](books.html) | Book items and skill gains | Text editor |
+| [Drugs.ini](drugs.html) | sfall drug effect limits and addiction entries | Text editor |
+| [Skills.ini](skills.html) | sfall skill formulas, purchase costs and tag bonuses | Text editor |
+| [Stats.ini](stats.html) | sfall derived-stat formulas for maximum HP, AP and other stats | Text editor |
+| [Perks.ini](perks.html) | sfall perk eligibility, effects, extra perk IDs and trait overrides | Text editor |
+| [npcarmor.ini](npcarmor.html) | Companion armor art and permitted weapon animations | Text editor |
+| [SDF and VCR](selfrun.html) | Demo descriptors and recorded input | Binary reader |
 | [Ending configuration](endings.html) | Slideshows and death screens | Text editor |
-| [Savegames](savegame.html) | SAVE.DAT and supporting files | Hex editor, gzip tools |
-
-<a id="artwork"></a>
+| [Savegames](savegame.html) | SAVE.DAT [queue records](savegame.html#queue-events), [sfalldb.sav overrides](savegame.html#sfall-map-and-critter-overrides) and [sfall virtual files](savegame.html#sfall-virtual-files) | Hex editor, gzip tools |
 
 ## Artwork
 
 [The Complete Fallout 1 & 2 Artwork](https://www.nma-fallout.com/threads/the-complete-fallout-1-2-artwork.191548/)
-
-<a id="animation"></a>
 
 ## Animation
 
@@ -145,14 +154,10 @@ See also [sound-effect lookup and SNDLIST.LST](sound_effects.html) for cache met
 
 [Animation viewer](https://rotators.fodev.net/ghosthack/scrapheap/anim_viewer/) - [TypeScript source](https://github.com/rotators/fallout-animations/tree/master/viewer)
 
-<a id="scripting"></a>
-
 ## Scripting
 
 [Fallout 2 opcodes](https://fodev.net/files/fo2/opcodes) - does not include [sfall opcodes](https://github.com/sfall-team/sfall/blob/master/artifacts/scripting/sfall%20opcode%20list.txt).
 [Official Fallout 2 scripts source code](https://fodev.net/files/mirrors/teamx-utils/F2_scripts.rar)
-
-<a id="worldmap"></a>
 
 ## Worldmap
 
@@ -172,8 +177,6 @@ See also [sound-effect lookup and SNDLIST.LST](sound_effects.html) for cache met
 | --- | --- | --- |
 | [Sfall Script Editor](https://nma-fallout.com/resources/sfall-script-editor.77/) | Sfall team | Allows to edit and compile SSL scripts in a convenient way. |
 | [Dat Explorer 1.43](https://fodev.net/files/mirrors/teamx-utils/dat_explorer.rar) | Dims | DAT file packer / unpacker. With a graphical interface. |
-
-<a id="sfall"></a>
 
 ## Sfall
 
@@ -199,14 +202,12 @@ Main SDK needed is [DirectX june 2010](https://archive.org/download/dxsdk_2010).
 
 Mirror: [DirectX SDK Collection](https://github.com/NovaRain/DXSDK_Collection)
 
-<a id="sfall-dev"></a>
-
 ### sfall dev
 
-- [Documentation](https://sfall.bgforge.net)
-- [Timeslip's page - Original sfall dev](http://timeslip.users.sourceforge.net/index.html) ([old page](https://web.archive.org/web/20240615071301/http://timeslip.chorrol.com/))
+- [Documentation](https://sfall-team.github.io/sfall/)
+- [Timeslip's SourceForge profile - Original sfall dev](https://sourceforge.net/u/timeslip/profile/) ([archived website](https://web.archive.org/web/20240615071301/http://timeslip.chorrol.com/))
 - [FO2 Engine Tweaks (Sfall) @ NMA](https://nma-fallout.com/threads/fo2-engine-tweaks-sfall.178390/)
-- [Sfall 1](http://fforum.kochegarov.com/index.php?showtopic=29288)
+- [Sfall 1](https://fforum.kochegarov.com/index.php?showtopic=29288)
 - [NMA discord](https://discord.gg/VgcmJCN)
 - Github: [@phobos2077](https://github.com/phobos2077) [@NovaRain](https://github.com/NovaRain)
 
@@ -236,8 +237,6 @@ CE and RE repositories are listed under [Engine source](#engine-source).
 | [falltergeist](https://github.com/falltergeist/falltergeist) | Fallout 2 engine implementation in C++ and SDL | Dormant by default-branch activity; [latest commit](https://github.com/falltergeist/falltergeist/commits) 2022-07-15. Not archived. |
 | [Klamath](https://github.com/adamkewley/klamath) | Demo code for working with Fallout 1/2 assets | Repository archived; [latest commit](https://github.com/adamkewley/klamath/commits) 2021-04-07. |
 
-<a id="misc"></a>
-
 ## Misc
 
 <a id="fo2exe"></a>
@@ -256,8 +255,6 @@ CE and RE repositories are listed under [Engine source](#engine-source).
 - [The Nearly Ultimate Fallout 2 Guide](https://twinysam.github.io/fallout2guide/)
 - [Fallout Bible](https://fallout.fandom.com/wiki/Fallout_Bible)
 - [Mirror of the official site](https://fodev.net/files/fo2/official/) - [based on this repo](https://github.com/twinysam/falloutwebsite)
-
-<a id="buy"></a>
 
 ## Buy
 

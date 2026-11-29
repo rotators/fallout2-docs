@@ -40,7 +40,7 @@ Fallout 2 CE copies the mask name into a fixed 40-byte tile field and opens `dat
 
 Each world-map art tile is `350 x 300` pixels. The MSK file stores each row as `44` bytes, or `352` bits. Pixels `x = 0..349` correspond to the visible world-map tile. Bits `x = 350` and `x = 351` are padding and should be written as `0`.
 
-The conventional 1-bit interpretation is row-major:
+For a conventional bitmap preview, use tile-local pixel coordinates and integer division:
 
 ```text
 row_stride = 44
@@ -64,15 +64,22 @@ This is worth stating because older mirrored format notes sometimes say the oppo
 
 ## CE compatibility note
 
-Fallout 2 CE confirms the fixed size and path behavior: it allocates `13200` bytes, reads exactly that many bytes from `data\<name>.msk`, and treats a set tested bit as invalid terrain. The current CE source around the bit test also contains a comment questioning the exact math. Tools that need strict target-engine compatibility should test generated masks in the engine they target, especially when converting from BMP or PNG.
+The movement check in `fallout2-ce/fallout2-ce` at `93feb5df` uses the same 44-byte row stride as the preview. It selects the bit from the byte's column within the row. Divisions below are integer divisions. [CE movement check](https://github.com/fallout2-ce/fallout2-ce/blob/93feb5df89835d3d2d579d119c63ab4a6d5ea7ff/src/worldmap.cc#L4793-L4799).
 
-For documentation and authoring purposes, the stable external description is a `352 x 300` 1-bit image with two unused padding bits per row. If a conversion tool offers both low-bit-first and high-bit-first output, use a small test mask on a known world-map tile and verify that blocked pixels line up with the intended coastline.
+```text
+byte_column = local_x / 8
+byte_offset = local_y * 44 + byte_column
+movement_mask = 1 << (byte_column & 3)
+blocked = (data[byte_offset] & movement_mask) != 0
+```
+
+For a test case, set the first byte to `0x02` and check local pixel `(1, 0)`. The low-bit-first preview tests `0x02` and shows a blocked pixel. CE tests `0x01` and allows the step through this mask. All eight positions at `local_x = 0..7` select that same movement bit. Use this check for an overlay that predicts CE travel, and use the conventional formula to inspect the stored pixels.
 
 ## Movement behavior
 
 MSK masks are checked while the party is walking on the world map. The engine computes the destination step in world-map pixel coordinates, maps that coordinate to a world-map tile, loads the tile's mask if needed, and tests the bit for the pixel inside that tile. If the mask says the next pixel is blocked, walking stops and the party remains at the previous valid world position.
 
-The mask does not change terrain type, encounter frequency, fog reveal, city visibility, or random encounter table selection. Those come from `worldmap.txt` subtile data and `worldmap.dat` runtime state. MSK is only a fine-grained per-pixel movement barrier layered over the larger tile and subtile definitions.
+Terrain type, encounter frequency, fog reveal, and city visibility come from `worldmap.txt` and `worldmap.dat`. The MSK adds a movement check within each tile.
 
 ## Coordinate mapping
 
@@ -87,7 +94,7 @@ local_x = world_x % 350
 local_y = world_y % 300
 ```
 
-The mask then uses `local_x` and `local_y` with the `44`-byte row stride. This is independent of the `7 x 6` world-map subtile grid. One subtile is `50 x 50` pixels, but the mask can block individual pixels inside a subtile.
+The mask uses `local_x` and `local_y` with the `44`-byte row stride across the whole tile. The `7 x 6` grid of `50 x 50` subtiles does not reset the byte or bit position.
 
 ## Reader recipe
 
@@ -95,7 +102,7 @@ The mask then uses `local_x` and `local_y` with the `44`-byte row stride. This i
 2. If the key is absent or empty, treat the tile as having no blocked pixels from MSK data.
 3. Open `data\<walk_mask_name>.msk` and read exactly `13200` bytes.
 4. For display, expand each row into `350` visible pixels and ignore the last two padding bits.
-5. For movement checks, map world coordinates to `tile_index`, `local_x`, and `local_y`, then test the mask bit.
+5. For a CE movement overlay, map world coordinates to `tile_index`, `local_x`, and `local_y`, then use the [CE movement bit formula](#ce-compatibility-note).
 6. Treat set bits as blocked for Fallout 2 CE-compatible behavior.
 
 ## Writer recipe
@@ -103,7 +110,7 @@ The mask then uses `local_x` and `local_y` with the `44`-byte row stride. This i
 1. Create a `352 x 300` 1-bit buffer or a `350 x 300` editable image plus two padding bits per row.
 2. Mark blocked pixels as `1` and open pixels as `0`.
 3. Pack rows low-bit-first into `44` bytes per row.
-4. Clear the two padding bits after visible columns `350` and `351`.
+4. Clear the two padding bits at columns `350` and `351`.
 5. Write exactly `13200` bytes, with no BMP/PNG header or palette data.
 6. Add or update the tile's `walk_mask_name` in `data\worldmap.txt`.
 

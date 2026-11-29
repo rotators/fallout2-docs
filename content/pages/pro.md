@@ -150,13 +150,65 @@ Older notes split item `flags_ext` into lower flag bytes plus an attack-mode byt
 
 | Item subtype | Value | Size | Payload fields |
 |---|---|---|---|
-| Armor | `0` | `0x81` | `ac`, 7 damage resistances, 7 damage thresholds, `perk`, `male_fid`, `female_fid`. |
+| Armor | `0` | `0x81` | See the [armor payload](#armor-payload) for resistance, threshold, perk and worn-art fields. |
 | Container | `1` | `0x41` | `max_size`, `open_flags`. |
-| Drug | `2` | `0x7D` | 3 affected stats, 3 immediate amounts, first duration, 3 first delayed amounts, second duration, 3 second delayed amounts, addiction chance, withdrawal effect, withdrawal onset. |
-| Weapon | `3` | `0x7A` | Animation code, max damage, min damage, damage type, two ranges, projectile PID, minimum strength, two AP costs, [critical failure table selector](criticals.html#weapon-critical-failures), perk, burst rounds, caliber, ammo type PID, ammo capacity, sound code byte. |
+| Drug | `2` | `0x7D` | 3 affected stats, 3 immediate amounts, first duration, 3 first delayed amounts, second duration, 3 second delayed amounts, addiction chance, withdrawal effect, withdrawal onset. See [sfall Drugs.ini](drugs.html) for queue limits and addiction display. |
+| Weapon | `3` | `0x7A` | See the [weapon payload](#weapon-payload) for field offsets and a shipped example. |
 | Ammo | `4` | `0x51` | Caliber, quantity, AC modifier, DR modifier, damage multiplier, damage divisor. |
 | Misc | `5` | `0x45` | Power type PID, power type, charges. |
 | Key | `6` | `0x3D` | Key code. |
+
+#### Armor payload
+
+Fallout 2 armor starts at absolute file offset `0x39`, immediately after the item sound byte. Read 18 consecutive big-endian signed 32-bit words. The first is armor class. The next seven are percentage resistances (DR), followed by seven flat damage thresholds (DT). The final three words select the equipped perk and worn art. [Armor reader](https://github.com/alexbatalov/fallout2-ce/blob/832582349381b8ba9016d17b4cec7d1ccd812c69/src/proto.cc#L1556-L1565) · [Damage type order](https://github.com/alexbatalov/fallout2-ce/blob/832582349381b8ba9016d17b4cec7d1ccd812c69/src/proto_types.h#L59-L68)
+
+The shipped Metal Armor is `proto\items\00000001.pro`. Its header contains PID 2 and message ID 200. Entry 2 in the one-based `proto\items\items.lst` selects that filename, and entry 200 in `game\pro_item.msg` names it. Its armor class at `0x39` is 10.
+
+| Damage type | DR offset | DR (%) | DT offset | DT (points) |
+|---|---|---|---|---|
+| Normal | `0x3D` | 30 | `0x59` | 4 |
+| Laser | `0x41` | 75 | `0x5D` | 6 |
+| Fire | `0x45` | 10 | `0x61` | 4 |
+| Plasma | `0x49` | 20 | `0x65` | 4 |
+| Electrical | `0x4D` | 0 | `0x69` | 0 |
+| EMP | `0x51` | 500 | `0x6D` | 0 |
+| Explosion | `0x55` | 25 | `0x71` | 4 |
+
+For a byte-level check, laser resistance reads `00 00 00 4B` and laser threshold reads `00 00 00 06`. Preserve the stored EMP resistance of 500 when exporting the prototype. Clamping the serialized values to 100 would change this shipped item.
+
+| Offset | Metal Armor value | Meaning |
+|---|---|---|
+| `0x75` | `FF FF FF FF` | Perk ID −1, no equipped perk. |
+| `0x79` | `01 00 00 0E` | Male worn-art FID, critter list index 14 (`hmmetl`). |
+| `0x7D` | `01 00 00 07` | Female worn-art FID, critter list index 7 (`hfmetl`). |
+
+The low art indices select zero-based entries in `art\critters\critters.lst`. The inventory illustration uses the separate `inv_fid` in the shared item fields. [Art lists and index conventions](lst.html)
+
+#### Weapon payload
+
+For Fallout 2 item subtype 3, read sixteen consecutive big-endian 32-bit words starting at byte `0x39`, then one unsigned byte at `0x79`. The unaligned start follows the common item sound byte at `0x38`. The offsets below are absolute file offsets. The values are from the shipped `proto\items\00000013.pro` (PID 7, entry 7 in `items.lst`).
+
+| Offset | Field | Example value |
+|---|---|---|
+| `0x39` | Critter weapon animation code | 4 (spear) |
+| `0x3D` | Minimum damage | 3 |
+| `0x41` | Maximum damage | 10 |
+| `0x45` | Damage type | 0 (normal) |
+| `0x49` | Maximum range, first attack | 2 |
+| `0x4D` | Maximum range, second attack | 8 |
+| `0x51` | Projectile PID | `0x05000007` |
+| `0x55` | Minimum strength | 4 |
+| `0x59` | AP cost, first attack | 4 |
+| `0x5D` | AP cost, second attack | 6 |
+| `0x61` | [Critical failure table selector](criticals.html#weapon-critical-failures) | 1 |
+| `0x65` | Weapon perk | −1 (none) |
+| `0x69` | Rounds per burst | 0 |
+| `0x6D` | Caliber | 0 |
+| `0x71` | Ammo type PID | −1 (none) |
+| `0x75` | Ammo capacity | 0 |
+| `0x79` | [Weapon sound code](sound_effects.html#weapon-effects), one byte | `0x38` (ASCII `8`) |
+
+For a round-trip check, bytes `0x3D–0x44` in this example are `00 00 00 03 00 00 00 0A`. Both inspected CE readers interpret those as minimum then maximum. Both writers emit maximum then minimum, so exporting through those writers can reverse the pair on reload. A writer targeting the shipped layout should preserve the reader's order. [CE reader](https://github.com/fallout2-ce/fallout2-ce/blob/93feb5df89835d3d2d579d119c63ab4a6d5ea7ff/src/proto.cc#L1609-L1625) · [CE writer](https://github.com/fallout2-ce/fallout2-ce/blob/93feb5df89835d3d2d579d119c63ab4a6d5ea7ff/src/proto.cc#L1795-L1811) · [Earlier CE reader](https://github.com/alexbatalov/fallout2-ce/blob/832582349381b8ba9016d17b4cec7d1ccd812c69/src/proto.cc#L1586-L1604) · [Earlier CE writer](https://github.com/alexbatalov/fallout2-ce/blob/832582349381b8ba9016d17b4cec7d1ccd812c69/src/proto.cc#L1772-L1790)
 
 Weapon attack modes are often shown in editors as two 4-bit values: `0` none, `1` punch, `2` kick, `3` swing, `4` thrust, `5` throw, `6` fire single, `7` fire burst, and `8` flame. The lower nibble is attack mode 1 and the upper nibble is attack mode 2.
 

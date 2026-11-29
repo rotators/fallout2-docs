@@ -241,7 +241,7 @@ Forward declarations make procedure names known before the bodies are compiled. 
 procedure timed_event_p_proc begin
     variable count;
 
-    count := get_local_var(0);
+    count := local_var(0);
     count := count + 1;
     set_local_var(0, count);
 
@@ -307,13 +307,13 @@ There are several different things called variables in Fallout scripting. Keepin
 | --- | --- | --- |
 | Compiler/source variable | `variable name;` in SSL source. | Compiled into INT variable slots and stack operations. It is part of the program, not automatically a game-global. |
 | Procedure argument | `procedure foo(variable x)`. | Passed on the interpreter stack for that call. |
-| Script local variable | `get_local_var(index)` / `set_local_var(index, value)`; count from `scripts.lst` `# local_vars=N`. | Stored with a script instance and saved in MAP/SAV state. |
-| Map variable | `get_map_var(index)` / `set_map_var(index, value)`; names often come from [GAM](gam.html). | Stored with the current map state. |
-| Game global variable | `get_global_var(index)` / `set_global_var(index, value)`; indexes from `vault13.gam`, `genrep.gam`, map GAM files, or headers. | Persistent game-wide state. |
+| Script local variable | `local_var(index)` / `set_local_var(index, value)`; count from `scripts.lst` `# local_vars=N`. | Stored with a script instance and saved in MAP/SAV state. |
+| Map variable | `map_var(index)` / `set_map_var(index, value)`; names often come from [GAM](gam.html). | Stored with the current map state. |
+| Game global variable | `global_var(index)` / `set_global_var(index, value)`; indexes follow the `GAME_GLOBAL_VARS:` entries in `data\vault13.gam`. Project headers can name those indexes. | Persistent game-wide state. |
 | sfall global | `set_sfall_global` / `get_sfall_global_int` / `get_sfall_global_float`. | sfall-managed state, separate from vanilla global variables. |
 | Exported INT variable | `export variable` / external fetch-store bytecode. | Runtime interpreter export. Depends on loaded programs and initialization. |
 
-A source variable named `LVar0` is only a name unless the script uses it as a constant or wrapper around a real local-var index. The persistent local storage used by `get_local_var` and `set_local_var` is allocated from `scripts.lst`, not from merely declaring SSL variables.
+A source variable named `LVar0` is only a name unless the script uses it as a constant or wrapper around a real local-var index. The persistent local storage used by `local_var` and `set_local_var` is allocated from `scripts.lst`, not from merely declaring SSL variables.
 
 ## Procedures
 
@@ -442,28 +442,20 @@ These tiny skeletons are not meant to be canonical style. They document the norm
 ### Map Script
 
 ```text
-#define NAME SCRIPT_EXAMPLE_MAP
-
 procedure start;
 procedure map_enter_p_proc;
-procedure map_exit_p_proc;
-procedure spatial_p_proc;
 
 procedure start begin
 end
 
 procedure map_enter_p_proc begin
-    if (get_map_var(0) == 0) then begin
+    if (map_var(0) == 0) then begin
         set_map_var(0, 1);
     end
 end
-
-procedure spatial_p_proc begin
-    display_msg(message_str(NAME, 100));
-end
 ```
 
-A map script is attached through MAP script records and `scripts.lst`. If it uses `get_map_var` or `set_map_var`, the map variable meaning should also be documented in the map's GAM/config notes.
+This standalone script sets map variable 0 on first entry. Give the map a slot 0 in its [GAM file](gam.html) and attach the compiled script through the map script ID and [SCRIPTS.LST](scripts_lst.html). To check the example, save it as `example.ssl` and run `sslc example.ssl` (or `compile.exe example.ssl` in older sfall modders packs). The compiler writes `example.int` beside the source.
 
 ### Critter Dialogue Script
 
@@ -576,8 +568,8 @@ Most source-level built-ins compile to the vanilla or sfall opcodes documented i
 | --- | --- |
 | `display_msg(text)` | Compiles to a string/value expression followed by the vanilla `display_msg` opcode. |
 | `message_str(file, id)` | Looks up text from a loaded MSG list. |
-| `get_local_var(i)` / `set_local_var(i, v)` | Reads/writes script-instance local storage, not source variables. |
-| `get_global_var(i)` / `set_global_var(i, v)` | Reads/writes persistent game-global variables. |
+| `local_var(i)` / `set_local_var(i, v)` | Reads/writes script-instance local storage, not source variables. |
+| `global_var(i)` / `set_global_var(i, v)` | Reads/writes persistent game-global variables. |
 | `create_object(pid, tile, elev)` | Header macros may wrap the lower-level object creation opcode and default script id behavior. |
 | `gsay_*` / `giq_option` | Dialogue helpers that drive game-dialog UI and MSG lookups. |
 | `register_hook_proc`, arrays, `sfall_func*` | sfall-only extensions; the compiled INT needs sfall-compatible runtime support. |
@@ -592,9 +584,9 @@ The table below is a navigation aid from SSL-level source to [INT](int.html)-lev
 | --- | --- | --- |
 | `display_msg(text)` | `display_msg` game opcode. | Pushes/evaluates a string value, then calls the engine display-message handler. |
 | `message_str(file, id)` | Message-list lookup opcode. | Depends on a loaded MSG list and a numeric entry id. |
-| `get_local_var(i)`, `set_local_var(i, value)` | Script local variable opcodes. | Indexes into storage allocated by `scripts.lst` metadata. |
-| `get_map_var(i)`, `set_map_var(i, value)` | Map variable opcodes. | Indexes into map-level state, often named by GAM/header constants. |
-| `get_global_var(i)`, `set_global_var(i, value)` | Game global variable opcodes. | Indexes into game-global state from GAM/global variable definitions. |
+| `local_var(i)`, `set_local_var(i, value)` | Script local variable opcodes. | Indexes into storage allocated by `scripts.lst` metadata. |
+| `map_var(i)`, `set_map_var(i, value)` | Map variable opcodes. | Indexes into map-level state, often named by GAM/header constants. |
+| `global_var(i)`, `set_global_var(i, value)` | Game global variable opcodes. | Indexes into game-global state from GAM/global variable definitions. |
 | `call helper;` | Procedure call bytecode. | Uses procedure table/identifier data in the compiled INT. |
 | `call next_node;` | Dynamic procedure call. | Uses a runtime value, usually a string containing a procedure name. |
 | `if`, `while`, `and`, `or` | Expression, branch, and jump bytecode. | Classic logic may evaluate both sides; sfall short-circuit features can change branch structure. |
@@ -704,7 +696,7 @@ Most SSL names are conventions rather than grammar rules, but the conventions ca
 | --- | --- | --- |
 | `Node001`, `Node002`, ... | Dialogue node procedures. | Dialogue options commonly call these procedures by symbol or by string. Renaming nodes can break dynamic calls and decompiler assumptions. |
 | `Node999` | Common "end dialogue" or fallback node convention. | Not magic to the engine; it only matters if the source/header macros call it. |
-| `LVar0`, `LVAR_*` | Human-readable names for script local variable slots. | Only persistent if the name maps to a numeric `get_local_var`/`set_local_var` index and `scripts.lst` allocates enough slots. |
+| `LVar0`, `LVAR_*` | Human-readable names for script local variable slots. | Only persistent if the name maps to a numeric `local_var`/`set_local_var` index and `scripts.lst` allocates enough slots. |
 | `MVAR_*`, `GVAR_*` | Map variable and global variable constants. | Must match the GAM/global variable data used by the target project. |
 | `PID_*`, `SID_*`, `MAP_*` | Prototype ids, script ids, and map ids. | Constants hide numeric links to PRO/LST/MAP data. Rebuilding headers without rebuilding scripts can desynchronize them. |
 | `gl*` | sfall global script naming convention. | sfall uses naming/configuration rules to load these scripts outside the vanilla MAP/PRO attachment path. |
@@ -820,7 +812,7 @@ For documentation, treat decompiled SSL as a readable reconstruction. It can exp
 | --- | --- | --- |
 | Reordering `scripts.lst`. | Script ids are line numbers. MAP, PRO, and saved-game references can silently point at the wrong script. | Diff script indexes, not just filenames. |
 | Changing `# local_vars=N` after saves or MAP state exist. | Local variable storage is part of script-instance state. | Regenerate/migrate affected MAP/SAV data or keep slot counts stable. |
-| Declaring `variable LVar0;` and expecting persistent storage. | Source variables are compiler slots, not script-instance locals. | Use `get_local_var` and `set_local_var` for persistent script locals. |
+| Declaring `variable LVar0;` and expecting persistent storage. | Source variables are compiler slots, not script-instance locals. | Use `local_var` and `set_local_var` for persistent script locals. |
 | Missing or renamed MSG entries. | Dialogue/message helpers use numeric ids and message-list names at runtime. | Validate every `message_str`, reply, and option id against the MSG file. |
 | Relying on `self_obj` in a global script. | sfall global scripts are not attached to a map object by default. | Use `set_self` where appropriate and clear it after use. |
 | Assuming compiler sugar is runtime-neutral. | Some sfall SSLC syntax compiles to vanilla bytecode; other syntax emits sfall-only opcodes. | Inspect the compiled INT opcode range or compiler output. |
@@ -869,7 +861,7 @@ For reproducible bug reports, include the script name, compiled INT timestamp/ve
 - Keep source, compiled INT, `scripts.lst`, MSG, MAP, and PRO changes together. Script behavior often crosses file boundaries.
 - Preserve script line numbers in `scripts.lst` unless you intentionally migrate every reference.
 - Use symbolic constants from headers instead of raw numbers where possible. This makes decompiled/ported scripts easier to audit.
-- Do not confuse source variables with persistent local/map/global variables. Use `get_local_var`, `set_local_var`, `get_map_var`, and `get_global_var` deliberately.
+- Do not confuse source variables with persistent local/map/global variables. Use `local_var`, `set_local_var`, `map_var`, and `global_var` deliberately.
 - Prefer editing SSL and recompiling over editing INT directly. INT editing requires correct offsets, procedure tables, string tables, and stack behavior.
 - When using sfall syntax, note whether the feature is source-only sugar or requires sfall at runtime.
 - For hooks and global scripts, avoid relying on implicit `self_obj`; many sfall contexts do not have an attached object.
@@ -918,6 +910,7 @@ This is why script documentation should treat SSL, INT, `scripts.lst`, MSG, MAP,
 ## Source References
 
 - [sfall SSLC documentation](https://sfall-team.github.io/sfall/sslc/) - compiler options, added syntax, compatibility mode, preprocessing, optimizer, and int2ssl notes.
+- [SSLC variable tokens](https://github.com/rotators/fallout-tools/blob/021a3cc35d1ce1adad9844cbf03e58165723dae7/int-sslc/sslc/extra.c#L1311-L1316) - source spellings for local, map and game-global reads and writes.
 - [sfall data types](https://sfall-team.github.io/sfall/data-types/) - practical script documentation types such as `int`, `float`, `string`, `ObjectPtr`, `array`, `any`, and `void`.
 - [sfall global scripts](https://sfall-team.github.io/sfall/global-scripts/) - global script naming, required procedures, repeat behavior, and execution modes.
 - [sfall hooks](https://sfall-team.github.io/sfall/hooks/) - hook script behavior, hook arguments/returns, and registered-hook compatibility advice.

@@ -87,7 +87,7 @@ String-backed behavior keys are not all required by the parser, but missing valu
 
 ## Message Range Notes
 
-Combat message fields are stored as start/end ranges. The AI code chooses messages from these ranges when displaying attack, miss, movement, run-away, and hit-location floats. These numbers ultimately point at lines in `combatai.msg`, often through `AIGENMSG.TXT` and `AIBDYMSG.TXT` categories.
+Combat message fields are absolute start/end IDs in `combatai.msg`. The [combat dialogue tables](#combat-dialogue-tables) describe the same message families using offsets relative to a block.
 
 | Range family | Use |
 | --- | --- |
@@ -111,7 +111,7 @@ The internal packet structure groups the text keys into combat thresholds, messa
 | Message ranges | `run_*`, `move_*`, `attack_*`, `miss_*`, and `hit_*_*` ranges. | These point into combat message text indirectly through `combatai.msg` and the AI message tables. |
 | Behavior enums | `area_attack_mode`, `run_away_mode`, `best_weapon`, `distance`, `attack_who`, `chem_use`, `disposition`. | String values are converted to internal numeric indexes during initialization. |
 | Drug preferences | `chem_primary_desire`. | Stores up to three item PIDs that should be preferred when AI drug use is allowed. |
-| Message table selectors | `body_type`, `general_type`. | Stored as strings and used to select message blocks from `AIBDYMSG.TXT` and `AIGENMSG.TXT`. |
+| Message category names | `body_type`, `general_type`. | Name sections in the companion tables. CE loads the numeric ranges directly from the AI packet. |
 
 ## Combat Behavior Pipeline
 
@@ -243,13 +243,36 @@ Combat floats are controlled by both packet fields and the message-list files. T
 | --- | --- |
 | `chance` | Overall likelihood of showing an AI combat message. |
 | `font`, `color`, `outline_color` | Visual presentation for combat floats. |
-| `general_type` | Chooses a general combat-message block from `AIGENMSG.TXT`. |
-| `body_type` | Chooses body/hit reaction message behavior from `AIBDYMSG.TXT`. |
+| `general_type` | Name of the general-message category in `AIGENMSG.TXT`. |
+| `body_type` | Name of the hit-reaction category in `AIBDYMSG.TXT`. |
 | `*_start` / `*_end` | Message id range used for the specific event family. |
 
-When a packet appears silent in-game, check `chance`, the selected range, the category file, and `combatai.msg`. A valid packet can still produce no visible text if the chance is zero or the message range points to empty/missing entries.
+When a packet appears silent in-game, check `chance`, the absolute range in that packet, and the corresponding IDs in the active language's `combatai.msg`.
 
 Combat taunts also have runtime suppression rules outside the packet. CE skips them when the preference for combat taunts is disabled, when the speaker is the player, when the speaker is dead or knocked out, when the random `chance` check fails, when the selected range has `end < start`, or when the chosen `combatai.msg` line is missing. Even after a taunt is selected, the text callback avoids adding another float if another text object is already on screen.
+
+## Combat dialogue tables
+
+Fallout 2 ships `data\AIGENMSG.TXT` for general combat taunts and `data\AIBDYMSG.TXT` for hit reactions. Both use named INI sections. A section contains its own `packet_num`, a `start_block` (the first message ID in the block), and inclusive end offsets for its event families. The category's packet number and a critter's AI packet number belong to separate tables. For Cassidy, the general category is 39, the body category is 24, and the `PARTY MACRAE AGGRESSIVE` AI packet is 69.
+
+To read an end field, add its value to `start_block`. Each family has its own starting slot. For example, Cassidy's movement starts at offset 20 even though her run messages stop at 12. The following ranges pair the shipped `[Cassidy]` sections with the explicit starts and ends in that AI packet.
+
+| File and block base | End field | Offset range | Absolute IDs in `combatai.msg` |
+|---|---|---|---|
+| AIGENMSG, 40900 | `run_end` | 0–12 | 40900–40912 |
+| AIGENMSG, 40900 | `move_end` | 20–29 | 40920–40929 |
+| AIGENMSG, 40900 | `attack_end` | 40–59 | 40940–40959 |
+| AIGENMSG, 40900 | `missed_end` | 60–79 | 40960–40979 |
+| AIBDYMSG, 40800 | `head_end` | 0–7 | 40800–40807 |
+| AIBDYMSG, 40800 | `left_arm_end` | 10–18 | 40810–40818 |
+| AIBDYMSG, 40800 | `right_arm_end` | 20–28 | 40820–40828 |
+| AIBDYMSG, 40800 | `torso_end` | 30–59 | 40830–40859 |
+| AIBDYMSG, 40800 | `right_leg_end` | 60–67 | 40860–40867 |
+| AIBDYMSG, 40800 | `left_leg_end` | 70–77 | 40870–40877 |
+| AIBDYMSG, 40800 | `eyes_end` | 80–86 | 40880–40886 |
+| AIBDYMSG, 40800 | `groin_end` | 90–99 | 40890–40899 |
+
+To change the wording of Cassidy's first retreat line, edit message 40900 in `text\<language>\game\combatai.msg`. To extend the range in CE, add the new message and update `run_end` in every intended `AI.TXT` packet. For example, adding ID 40913 makes the packet end 40913 and the companion table end 13. The CE loader reads each packet's absolute bounds and retains the category names as strings. A companion-table edit alone does not change the range CE uses. Note the different key spellings: `missed_end` becomes `miss_end` in the AI packet, and `head_end` becomes `hit_head_end`. [CE packet reader](https://github.com/fallout2-ce/fallout2-ce/blob/93feb5df89835d3d2d579d119c63ab4a6d5ea7ff/src/combat_ai.cc#L404-L480) · [MSG format](msg.html)
 
 ## Combat Participation Notes
 
@@ -445,7 +468,7 @@ For party members, these options must be defined in the party.txt file.
 
 ### body_type = string
 
-Defines the block of messages that critters say in response to being hit. The blocks are from master.dat/data/AIBDYMSG.TXT, which in turn refers to lines in combatai.msg . Existing values (examples of critters that use them in parens):
+Names the hit-reaction category in `data\AIBDYMSG.TXT`. The [combat dialogue tables](#combat-dialogue-tables) show how its offsets relate to the packet's absolute IDs. Existing values (with example critters in parentheses):
 
 ```text
 None
@@ -541,7 +564,7 @@ Perhaps, the font used for combat floats. Value in the US version of the game is
 
 ### general_type = string
 
-Defines the block of combat taunts that the critter periodically shouts during a battle (attack, retreat, miss). The blocks are in master.dat/data/AIGENMSG.TXT, and refer to lines in combatai.msg . Existing values:
+Names the taunt category in `data\AIGENMSG.TXT` for attack, retreat, movement, and miss events. See the [combat dialogue tables](#combat-dialogue-tables) for the four ranges. Existing values:
 
 ```text
 Badger

@@ -21,7 +21,7 @@ The "COL" part of this page refers to the engine's color tables and color-index 
 | Typical special paths | `art\intrface\*.pal`, `art\cuts\*.pal`, and same-basename PAL files for special FRM screens. |
 | Required size | `0x8300` bytes: `768` palette bytes plus `32768` RGB555 lookup bytes. |
 | Extended size | `0x38304` bytes when the optional `NEWC` block and three 65536-byte tables are present. |
-| Byte order | Mostly byte arrays. The optional `NEWC` tag is read as the literal four bytes `N E W C`. |
+| Byte order | The palette and lookup tables are byte arrays. The PC reader interprets the optional marker as a little-endian 32-bit integer. |
 | Color component range | Stored palette components are VGA-style `0..63`, not full `0..255` RGB. |
 | Primary users | [FRM](frm.html) art, interface screens, dialogue/head backgrounds, movie subtitles, splash/help-style screens, lighting, translucency, and UI text color lookup. |
 
@@ -31,12 +31,19 @@ The "COL" part of this page refers to the engine's color tables and color-index 
 |---|---|---|---|
 | `0x000000` | `768` | Palette | 256 RGB triples. Entry `n` is stored at `n * 3` as red, green, blue. |
 | `0x000300` | `32768` | RGB conversion table | Maps a 15-bit RGB555 value to the nearest palette index. |
-| `0x008300` | `4` | Optional tag | Literal `NEWC`, present only when the precomputed color tables follow. |
+| `0x008300` | `4` | Optional tag | `43 57 45 4E` (ASCII `CWEN`), the little-endian encoding of `0x4E455743`. |
 | `0x008304` | `65536` | Intensity table | `intensityColorTable[paletteIndex][intensity]`. |
 | `0x018304` | `65536` | Additive mix table | `colorMixAddTable[colorA][colorB]`. |
 | `0x028304` | `65536` | Multiplicative mix table | `colorMixMulTable[colorA][colorB]`. |
 
-A minimal PAL file can stop after the RGB conversion table. Fallout 2 CE tries to read the four bytes after `0x8300`; if they are `NEWC`, it reads the three precomputed tables. Otherwise it regenerates them from the palette and RGB conversion table.
+A minimal PAL file ends at length `0x8300`. To write an extended PC file, place the four bytes below immediately after the RGB555 table, then append the three complete tables in the order shown above.
+
+```text
+Offset    Hex bytes     ASCII
+00008300  43 57 45 4E   CWEN
+```
+
+The source calls the comparison constant `'NEWC'`. Writing ASCII `NEWC` would put `4E 45 57 43` on disk. The PC reader interprets that sequence as `0x4357454E` and regenerates the tables, so a file with the tag reversed can still appear to load successfully. [Fallout 1 integer comparison](https://github.com/alexbatalov/fallout1-re/blob/ac9784b0735468d57ddb2025b9ca76a43a404f4c/src/plib/color/color.c#L479-L500) · [Fallout 2 CE palette reader](https://github.com/alexbatalov/fallout2-ce/blob/832582349381b8ba9016d17b4cec7d1ccd812c69/src/color.cc#L435-L458)
 
 ## Palette Entries
 

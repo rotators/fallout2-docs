@@ -12,6 +12,7 @@ if ([string]::IsNullOrWhiteSpace($Root)) {
 
 $rootPath = (Resolve-Path -LiteralPath $Root).Path
 $sitePath = Join-Path $rootPath '_site'
+$sitePrefix = $sitePath + [IO.Path]::DirectorySeparatorChar
 $contentPagesPath = Join-Path $rootPath 'content/pages'
 $errors = New-Object System.Collections.Generic.List[string]
 
@@ -90,13 +91,28 @@ function Get-LocalReferenceTarget {
 function Get-PageIds {
     param([string]$Path)
 
-    $ids = New-Object System.Collections.Generic.HashSet[string]
-    $html = Get-Content -LiteralPath $Path -Raw
-    foreach ($match in [regex]::Matches($html, '(?i)\s(?:id|name)="([^"]+)"')) {
-        [void]$ids.Add($match.Groups[1].Value)
+    $ids = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $anchors = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $html = Get-Content -LiteralPath $Path -Raw -Encoding UTF8
+    # Ignore comments and raw text. Only attributes on opening tags define targets.
+    $html = [regex]::Replace($html, '(?is)<!--.*?-->|(<(script|style)\b[^>]*>).*?</\2\s*>', '$1')
+    $tagPattern = '(?is)<(?<tag>[a-z][\w:-]*)\b(?:[^"''<>]|"[^"]*"|''[^'']*'')*>'
+    $attributePattern = '(?is)\s+(?<key>[^\s=/>]+)(?:\s*=\s*(?:"(?<value>[^"]*)"|''(?<value>[^'']*)''|(?<value>[^\s>]+)))?'
+    foreach ($tag in [regex]::Matches($html, $tagPattern)) {
+        if ($tag.Value -notmatch '\s(id|name)\s*=') { continue }
+        foreach ($attribute in [regex]::Matches($tag.Value, $attributePattern)) {
+            $key = $attribute.Groups['key'].Value
+            $value = [Net.WebUtility]::HtmlDecode($attribute.Groups['value'].Value)
+            if ($key -eq 'id') {
+                if (-not $ids.Add($value)) { Add-ValidationError "Duplicate id in ${Path}: $value" }
+                [void]$anchors.Add($value)
+            } elseif ($key -eq 'name' -and $tag.Groups['tag'].Value -eq 'a') {
+                [void]$anchors.Add($value)
+            }
+        }
     }
 
-    return $ids
+    return ,$anchors
 }
 
 if (-not (Test-Path -LiteralPath $sitePath -PathType Container)) {
@@ -156,7 +172,11 @@ if (-not (Test-Path -LiteralPath $sitePath -PathType Container)) {
     }
 
     $idCache = @{}
-    foreach ($page in Get-ChildItem -LiteralPath $sitePath -Filter '*.html' -File -Recurse) {
+    $generatedPages = Get-ChildItem -LiteralPath $sitePath -Filter '*.html' -File -Recurse
+    foreach ($page in $generatedPages) {
+        $idCache[$page.FullName] = Get-PageIds -Path $page.FullName
+    }
+    foreach ($page in $generatedPages) {
         $html = Get-Content -LiteralPath $page.FullName -Raw
         foreach ($match in [regex]::Matches($html, '(?i)\s(?:href|src)="([^"]+)"')) {
             $reference = $match.Groups[1].Value
@@ -166,7 +186,7 @@ if (-not (Test-Path -LiteralPath $sitePath -PathType Container)) {
             }
 
             $targetPath = [IO.Path]::GetFullPath($target.Path)
-            if (-not $targetPath.StartsWith($sitePath, [StringComparison]::OrdinalIgnoreCase)) {
+            if (-not $targetPath.StartsWith($sitePrefix, [StringComparison]::OrdinalIgnoreCase)) {
                 Add-ValidationError "Reference escapes _site from $($page.Name): $reference"
                 continue
             }
@@ -177,10 +197,6 @@ if (-not (Test-Path -LiteralPath $sitePath -PathType Container)) {
             }
 
             if ($target.Fragment.Length -gt 0 -and [IO.Path]::GetExtension($targetPath).Equals('.html', [StringComparison]::OrdinalIgnoreCase)) {
-                if (-not $idCache.ContainsKey($targetPath)) {
-                    $idCache[$targetPath] = Get-PageIds -Path $targetPath
-                }
-
                 $fragment = [Uri]::UnescapeDataString($target.Fragment)
                 if (-not $idCache[$targetPath].Contains($fragment)) {
                     Add-ValidationError "Missing anchor from $($page.Name): $reference"

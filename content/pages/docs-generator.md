@@ -33,6 +33,14 @@ tools\Validate-Site.ps1
 The validation script checks local generated pages, internal links and anchors,
 automatic floating TOCs, full-width page flags, and leftover root-level HTML.
 
+Check external links separately with `python tools/Audit-ExternalLinks.py` after
+building. It checks HTTP(S) links across the generated pages, follows redirects,
+and writes `.fodocs-cache/external-links.json`. Use `--url` for a targeted recheck
+and `--output` to keep a separate report. It does not download linked archives or
+verify external fragments. Access-denied responses and redirects to login pages
+need manual review; a successful HTTP response alone does not prove the intended
+content is still available.
+
 ## Markdown rendering
 
 Inline text supports links, backtick code spans, **bold** using paired double
@@ -70,52 +78,8 @@ check committed dates, local changes, rebuild stability, and unrelated commits.
 
 ## Generated page list
 
-The following pages have Markdown sources:
-
-| Output | Source |
-|---|---|
-| `aaf.html` | `content/pages/aaf.md` |
-| `acm.html` | `content/pages/acm.md` |
-| `ai_txt.html` | `content/pages/ai_txt.md` |
-| `anim_names.html` | `content/pages/anim_names.md` |
-| `bio.html` | `content/pages/bio.md` |
-| `cfg.html` | `content/pages/cfg.md` |
-| `criticals.html` | `content/pages/criticals.md` |
-| `dat.html` | `content/pages/dat.md` |
-| `elevators.html` | `content/pages/elevators.md` |
-| `fallout2_re.html` | `content/pages/fallout2_re.md` and `content/data/fallout2_re.tsv` |
-| `fo1in2.html` | `content/pages/fo1in2.md` |
-| `fo_colors.html` | `content/pages/fo_colors.md` |
-| `fon.html` | `content/pages/fon.md` |
-| `frm.html` | `content/pages/frm.md` |
-| `gam.html` | `content/pages/gam.md` |
-| `gcd.html` | `content/pages/gcd.md` |
-| `hrp.html` | `content/pages/hrp.md` |
-| `index.html` | `content/pages/index.md` |
-| `int.html` | `content/pages/int.md` |
-| `lip.html` | `content/pages/lip.md` |
-| `lst.html` | `content/pages/lst.md` |
-| `map.html` | `content/pages/map.md` |
-| `mods.html` | `content/pages/mods.md` |
-| `msk.html` | `content/pages/msk.md` |
-| `msg.html` | `content/pages/msg.md` |
-| `mve.html` | `content/pages/mve.md` |
-| `pal.html` | `content/pages/pal.md` |
-| `party_txt.html` | `content/pages/party_txt.md` |
-| `pipboy_txt.html` | `content/pages/pipboy_txt.md` |
-| `pro.html` | `content/pages/pro.md` |
-| `rix.html` | `content/pages/rix.md` |
-| `savegame.html` | `content/pages/savegame.md` |
-| `scripts_lst.html` | `content/pages/scripts_lst.md` |
-| `sfall_refs.html` | `content/pages/sfall_refs.md` and `content/data/sfall_refs.tsv` |
-| `ssl.html` | `content/pages/ssl.md` |
-| `structs.html` | `content/pages/structs.md` |
-| `symbols.html` | `content/pages/symbols.md` and `content/data/symbols.tsv` |
-| `sve.html` | `content/pages/sve.md` |
-| `tools.html` | `content/pages/tools.md` |
-| `worldmap_config.html` | `content/pages/worldmap_config.md` |
-| `worldmap_dat.html` | `content/pages/worldmap_dat.md` |
-| `docs-generator.html` | `content/pages/docs-generator.md` |
+Browse the [site index](index.html) by topic. The generator discovers pages
+under `content/pages` and prints each output path when run with `--verbose`.
 
 ## Source Notes
 

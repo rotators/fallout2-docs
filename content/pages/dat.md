@@ -31,6 +31,7 @@ Fallout 2 normally uses these archive/search roots:
 | `data\` or other patch directories | Loose-file override roots configured by the game's system paths. |
 | `patch000.dat`, `patch001.dat`, ... | Optional patch archives opened after the base archives by CE. |
 | `f2_res.dat` | High-resolution patch resources, when present. |
+| `ce.dat` | Base CE mod resources in `fallout2-ce/fallout2-ce`. This root can be an archive or a directory. |
 
 Paths stored inside DAT archives are relative game paths such as `art\intrface\iface.frm` or `text\english\game\worldmap.msg`. The same relative paths are used when resources are unpacked under `data\`.
 
@@ -47,32 +48,20 @@ The base roots come from [`fallout2.cfg`](cfg.html):
 | `[system] critter_dat` | `critter.dat` | Critter archive. |
 | `[system] critter_patches` | `data` | Loose patch directory for critter resources. |
 
-Fallout 2 CE opens those roots in this startup order:
+CE searches the most recently opened root first. Reopening the same root moves it to the front, so a shared `data\` directory occupies only one place in the search order. The order depends on the fork.
 
-1. `master_dat`, if configured.
-2. `master_patches`, if configured.
-3. `critter_dat`, if configured.
-4. `critter_patches`, if configured.
-5. Patch archives matching the sfall `[Misc] PatchFile` template, normally `patch000.dat` through `patch999.dat`, if present.
-6. `f2_res.dat`, if present.
-
-Every successful `xbaseOpen` inserts the root at the front of the internal search list. Reopening an already-open root moves it to the front. Relative file lookup then searches that list from front to back. Because of that front-insertion behavior, the effective lookup precedence is the reverse of the opening sequence.
-
-With the usual CE startup flow and default patch directory, effective lookup precedence is:
-
-| Priority | Root | Notes |
+| Search priority (highest first) | `fallout2-ce/fallout2-ce` at `93feb5df` | `alexbatalov/fallout2-ce` at `83258234` |
 |---|---|---|
-| Highest | `f2_res.dat` | Opened last when present. |
-|  | Highest-numbered `patchNNN.dat` | Patch archives are opened from `patch000.dat` upward, so later numbers sit earlier in the search list. |
-|  | Lower-numbered `patchNNN.dat` | Still above the base archives. |
-|  | `critter_patches` | Commonly `data\`. If the same directory is also `master_patches`, reopening moves it to this position. |
-|  | `critter.dat` | Opened after the master roots. |
-|  | `master_patches` | Commonly `data\`, unless it was the same root as `critter_patches` and got moved later. |
-| Lowest | `master.dat` | Main base archive. |
+| 1 | `master_patches` | `f2_res.dat` |
+| 2 | `critter_patches` (if distinct from `master_patches`) | Numbered patch archives, highest loaded number first |
+| 3 | Mods loaded by `sfallLoadMods` | `critter_patches` |
+| 4 | Numbered patch archives, highest loaded number first | `critter.dat` |
+| 5 | `ce.dat` | `master_patches` (if distinct from `critter_patches`) |
+| 6 | Configured high-resolution patch data | `master.dat` |
+| 7 | `critter.dat` | |
+| 8 | `master.dat` | |
 
-In the default configuration, both patch directory keys usually point to `data`. The first open from `master_patches` adds it, and the second open from `critter_patches` moves the same root to the front again. The practical result is that loose files under `data\` override both `master.dat` and `critter.dat`, but numbered patch archives and `f2_res.dat` can still override loose `data\` files in CE's normal order.
-
-Different executable builds, launchers, or mods can change which roots are opened and in what order, so archive tools should not assume this table is universal. It is the behavior visible in Fallout 2 CE's `gameDbInit`, `dbOpen`, `xbaseOpen`, and `xfileOpen` flow.
+Read each column from top to bottom, skipping absent roots. Both forks use the sfall `[Misc] PatchFile` template, which defaults to `patch%03d.dat`. The preferred fork starts at 000 and stops at the first missing number. For example, if 000 and 002 exist and 001 is missing, only 000 loads. The older fork checks every number from 000 through 999 and loads both archives in that example. [Preferred fork initialization](https://github.com/fallout2-ce/fallout2-ce/blob/93feb5df89835d3d2d579d119c63ab4a6d5ea7ff/src/game.cc#L1449-L1495) and [older fork initialization](https://github.com/alexbatalov/fallout2-ce/blob/832582349381b8ba9016d17b4cec7d1ccd812c69/src/game.cc#L1324-L1384).
 
 Absolute paths and paths beginning with `.`, `\`, or `/` bypass the DAT search list and are opened directly from the filesystem. Normal game asset references should therefore be relative paths.
 
@@ -80,9 +69,7 @@ Loose filesystem files can be gzip-compressed: CE checks the first two bytes of 
 
 ### Lookup Examples
 
-For a relative path such as `art\critters\hmjmpsaa.frm`, CE tries the highest-precedence open root first. If `f2_res.dat` does not contain it, CE tries patch archives from highest number to lowest number, then the loose patch directory, then `critter.dat`, then `master.dat`. The first match wins.
-
-For a text path such as `text\english\game\misc.msg`, the same database search applies. Language-specific code changes the relative path it asks for; the database layer still performs the same root search on that path.
+Suppose `master_patches` and `critter_patches` both point to `data`. The file `data\text\english\game\misc.msg` exists, `patch000.dat` contains `text\english\game\misc.msg`, and no other root supplies that path. The preferred fork reads the loose `data` copy. The older fork reads the `patch000.dat` copy. Language selection determines the relative path before this lookup.
 
 For save-game sidecars and other explicitly absolute or dot-relative paths, the database roots are not used. Those paths are opened directly from the filesystem.
 
@@ -260,31 +247,43 @@ Each file entry then contains:
 |---|---|---|
 | `name_length` | 1 | Filename length. |
 | `name` | Variable | Filename within the current directory. |
-| `attributes` | 4 | `0x20` for plain data, `0x40` for LZSS-compressed data in common docs/tools. |
+| `attributes` | 4 | Storage mode in bits 4–7. A zero attributes word selects `0x10`. See the modes below. |
 | `offset` | 4 | Physical offset of file data from the beginning of the DAT. |
 | `size` | 4 | Uncompressed size. |
 | `packed_size` | 4 | Compressed size. Usually `0` for plain entries. |
 
 ## DAT1 LZSS Blocks
 
-DAT1 compressed entries use a Fallout LZSS block stream. This is the file-entry decompression layer, not the archive directory parser.
+Seek to the entry's absolute `offset`. If the attributes word is zero, use mode `0x10`. Otherwise select the mode with `attributes & 0xF0`. [Fallout 1 entry reader](https://github.com/alexbatalov/fallout1-ce/blob/f33143d0db9066d4c654464f66aba58871e4c81e/src/plib/db/db.cc#L440-L517)
 
-- The dictionary size is `4096` bytes.
-- The initial dictionary is filled with spaces (`0x20`).
-- The initial dictionary write index is `4096 - 18`.
-- Minimum match length is `3`; maximum encoded match length is `18`.
-- The stream is divided into signed 16-bit block lengths. A zero block ends the stream.
-- Negative block lengths copy literal bytes directly without feeding them into the dictionary.
-- Positive block lengths contain flag-controlled LZSS tokens.
+| Mode | How to read one entry |
+|---|---|
+| `0x10` | Decode one LZSS stream of `packed_size` input bytes, starting at the first token flag. |
+| `0x20` | Copy `size` bytes verbatim. |
+| `0x40` | Read blocks until they have produced `size` bytes. Each starts with an unsigned big-endian 16-bit word. The low 15 bits give the number of **input** bytes after the word. If bit 15 is set, copy those bytes verbatim. If clear, decode those bytes as one LZSS stream. |
 
-The token flags are consumed least-significant bit first. If the current flag bit is set, the next input byte is literal data and is also written into the dictionary. If the bit is clear, the next two bytes encode a dictionary offset and a length nibble; `length + 3` bytes are copied from the dictionary to output and back into the dictionary. The implementation used by community tools allows copied bytes to overwrite dictionary positions that may still be read later in the same match, which is normal for LZSS-style overlap.
+For example, `80 03` introduces three raw bytes. The high bit is a flag, so taking the absolute value of a signed length gives the wrong count. The entry's declared output size determines its end. A reader should reject a zero-length block while output is still due, a block extending past the available data, or output exceeding the declared size.
+
+At the start of each LZSS stream, the decoder fills the first 4,078 bytes of a 4,096-byte ring with spaces and sets its write index to `0xFEE`. Read each token flag byte least-significant bit first. A set bit copies one literal byte to the output and ring. A clear bit consumes two bytes `lo, hi`: start at ring offset `lo | ((hi & 0xF0) << 4)` and copy `(hi & 0x0F) + 3` bytes. Update the ring after each byte and wrap at 4,096 so overlapping matches can repeat newly written bytes. Raw blocks bypass the ring. [Decoder initialization](https://github.com/alexbatalov/fallout1-ce/blob/f33143d0db9066d4c654464f66aba58871e4c81e/src/plib/db/lzss.cc#L36-L50) · [Token decoder](https://github.com/alexbatalov/fallout1-ce/blob/f33143d0db9066d4c654464f66aba58871e4c81e/src/plib/db/lzss.cc#L244-L274)
+
+A mixed `0x40` entry can encode 16,384 copies of ASCII `A` followed by four copies of `B`. This example uses a full `0x4000`-byte first block, the unit used by the engine's buffered file reader. [Buffered block reader](https://github.com/alexbatalov/fallout1-ce/blob/f33143d0db9066d4c654464f66aba58871e4c81e/src/plib/db/db.cc#L2692-L2716)
+
+```text
+Entry offset  Stored bytes             Meaning
+0x0000        C0 00                    Raw block, 0x4000 input bytes
+0x0002        41 repeated 0x4000 times  Raw payload
+0x4002        00 04                    Compressed block, four input bytes
+0x4004        01 42 EE F0              Literal B, then copy three bytes from 0xFEE
+```
+
+The entry consumes `0x4008` stored bytes and produces `0x4004` output bytes. The final match reads the first `B` and then the two copies it just wrote.
 
 ## Practical Modding Notes
 
 - For editing, it is usually simpler to unpack resources into the configured patch/data directory than to rebuild `master.dat` or `critter.dat`.
 - Do not confuse DAT2 zlib entry compression with gzipped loose files or gzipped save-game MAP/PRO files.
 - When making a compatibility patch DAT, include only changed files and preserve their game-relative paths.
-- When debugging "wrong file loaded" problems, check all open roots: loose `data\`, patch DATs, `f2_res.dat`, `master.dat`, and `critter.dat`.
+- When debugging a resource override, identify the fork and follow its search order for the exact relative path. For numbered patches, check for a gap before the archive containing the file.
 - Many old tools extract everything using uppercase names. The game lookup is case-insensitive, but version control and cross-platform tooling are easier when paths are normalized consistently.
 
 ## Related Formats
@@ -314,9 +313,10 @@ The token flags are consumed least-significant bit first. If the current flag bi
 - [TeamX DAT utilities](https://fodev.net/files/mirrors/teamx-utils/!_INDEX_en.html#dat)
 - [Fallout 1 DAT unpacking - C#](https://github.com/rotators/Fo1in2/blob/master/Tools/UndatUI/src/dat.cs)
 - [Fallout 2 DAT reading - C#](https://github.com/rotators/tools/tree/master/DATLib)
-- [Fallout 2 DAT creation - C#](https://github.com/rotators/Fo1in2/blob/master/Tools/Packrat/src/dat.cs)
-- [DAT unpacking for Fallout 1 and Fallout 2 - Python](https://github.com/berenm/game-data-reverse-engineering/tree/master/python)
+- [Packrat - Fallout 2 DAT creation, C# source](https://github.com/rotators/packrat)
 - [Falltergeist DAT unpacker - C++](https://github.com/falltergeist/dat-unpacker)
+
+The previously listed Python examples by berenm are no longer publicly available at their GitHub repository (checked 2026-09-14). The Falltergeist unpacker above is an alternative implementation, not a mirror of those examples.
 
 ## Credits
 

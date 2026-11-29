@@ -19,27 +19,49 @@
         const header = document.querySelector('.site-header');
         const button = header.querySelector('.browse-toggle');
         const groups = [...header.querySelectorAll('details')];
+        const mobile = window.matchMedia('(max-width: 700px)');
         header.classList.add('enhanced');
         const close = () => {
             groups.forEach(group => group.open = false);
             button.setAttribute('aria-expanded', 'false');
         };
         button.addEventListener('click', () => {
-            button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
+            if (button.getAttribute('aria-expanded') === 'true') close();
+            else button.setAttribute('aria-expanded', 'true');
         });
-        groups.forEach(group => group.addEventListener('toggle', () => {
-            if (group.open) groups.forEach(other => { if (other !== group) other.open = false; });
+        groups.forEach(group => group.querySelector('summary').addEventListener('click', event => {
+            event.preventDefault();
+            const opening = !group.open;
+            groups.forEach(other => other.open = false);
+            group.open = opening;
         }));
         document.addEventListener('click', event => { if (!header.contains(event.target)) close(); });
+        header.addEventListener('focusout', event => {
+            if (!header.contains(event.relatedTarget)) close();
+        });
+        header.addEventListener('click', event => {
+            if (!event.target.closest('a')) return;
+            const focusedLink = event.target.closest('#site-nav a');
+            if (focusedLink && focusedLink.contains(document.activeElement))
+                document.getElementById('main').focus({ preventScroll: true });
+            close();
+        });
+        mobile.addEventListener('change', () => {
+            const focused = document.activeElement;
+            if (mobile.matches && header.querySelector('#site-nav').contains(focused)) button.focus();
+            else if (!mobile.matches && focused === button) groups[0].querySelector('summary').focus();
+            close();
+        });
         header.addEventListener('keydown', event => {
             if (event.key !== 'Escape') return;
+            event.preventDefault();
             const group = event.target.closest('details');
             if (group && group.open) {
                 group.open = false;
                 group.querySelector('summary').focus();
             } else {
                 close();
-                button.focus();
+                if (mobile.matches) button.focus();
             }
         });
     })();

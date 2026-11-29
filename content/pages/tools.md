@@ -202,7 +202,7 @@ Historical compiler source retained from the original directory:
 
 ## Character templates
 
-[CGCD — rotators](https://github.com/rotators/cgcd) creates [GCD](gcd.html) premade-character data for Fallout 1 and Fallout 2 from an editable character.txt definition. It is a command-line generation workflow, separate from changing an existing SAVE.DAT. The [GCD page](gcd.html#tools) also links a binary mirror.
+CGCD generates premade-character data from an editable text definition. Its writer produces a Fallout 2 layout with two additional words. See the [character.txt field reference and conversion notes](gcd.html#cgcd-character-txt) when targeting either game. [CGCD source](https://github.com/rotators/cgcd) · [Binary mirror](gcd.html#tools)
 
 ## Saves
 
@@ -218,7 +218,7 @@ Original distribution and attribution:
 
 | Tool | Description | Author | Links |
 |---|---|---|---|
-| [Universal savegame editor for Fallout & Fallout 2](https://fodev.net/files/archive/fo2/F12se.zip) | Save editing for Fallout 1 and Fallout 2. [Source code](https://fodev.net/files/archive/fo2/F12se_src.7z) | vad | [[1]](https://sites.google.com/site/chulancheg/) [[2]](https://www.nma-fallout.com/threads/fallout-2-savegame-editor.185130/) |
+| [Universal savegame editor for Fallout & Fallout 2](https://fodev.net/files/archive/fo2/F12se.zip) | Save editing for Fallout 1 and Fallout 2. [Source code](https://fodev.net/files/archive/fo2/F12se_src.7z) | vad | [Author site (Google sign-in required)](https://sites.google.com/site/chulancheg/) [NMA thread](https://www.nma-fallout.com/threads/fallout-2-savegame-editor.185130/) |
 
 
 ## Sources and further discovery

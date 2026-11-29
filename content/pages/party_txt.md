@@ -104,7 +104,14 @@ The `disposition` support list controls which main mode buttons are available. T
 
 The level-up state saved per party-member description is `level`, `numLevelUps`, and `isEarly`. When the player levels up, the engine increments the companion's counter, checks the cadence, and may allow an early level-up by probability. If a companion levels early, it waits until the next exact cadence boundary before the next cycle starts.
 
-One indexing detail is easy to miss: CE increments the saved `level` value before indexing `level_pids`. A fresh companion starts at `level=0`, so the first successful advancement copies `level_pids[1]`, not `level_pids[0]`. This matches the idea that the list can include a baseline/current-stage PID before later upgrade stages. Do not reorder these lists unless you have checked the intended companion progression.
+A new companion starts at saved `level=0`. Suppose `level_pids` contains two valid critter prototypes, A followed by B, with different stats.
+
+| Fork | First advancement | Second advancement |
+|---|---|---|
+| `fallout2-ce/fallout2-ce`, `93feb5df` | Copies A (slot 0), then saves level 1. | Copies B (slot 1), then saves level 2. |
+| `alexbatalov/fallout2-ce`, `83258234` | Increments first and copies B (slot 1). | Increments to 2 and attempts slot 2, beyond the two configured entries. |
+
+For the preferred fork, put the first upgrade in slot 0. A baseline prototype there simply reapplies its stats on the first advancement. [Preferred fork stage selection](https://github.com/fallout2-ce/fallout2-ce/blob/93feb5df89835d3d2d579d119c63ab4a6d5ea7ff/src/party_member.cc#L1553-L1561) and [older stage selection](https://github.com/alexbatalov/fallout2-ce/blob/832582349381b8ba9016d17b4cec7d1ccd812c69/src/party_member.cc#L1507-L1526).
 
 When a companion advances, the engine copies base stats, bonus stats, and skills from the stage prototype into the companion's current prototype. It temporarily removes armor and unwields the right-hand item so derived stats can be recalculated, restores HP to the new maximum, then restores the armor and right-hand item. It does not wholesale replace the object with the stage PID.
 
@@ -172,7 +179,7 @@ The selection popup also reads `custom.msg` lines `10` and `11` for its shared a
 - Every behavior-list token is recognized by the corresponding [AI.TXT](ai_txt.html) string table.
 - Behavior lists do not rely on values the party customization UI cannot expose, unless the target engine or UI is known to be extended.
 - Every `party_member_pid` and `level_pids` entry points to an existing prototype.
-- `level_pids` order matches intended companion progression, including the baseline/current-stage slot.
+- Stage order matches the target fork. Test the first and last configured upgrades with distinguishable stats.
 - Companion AI packet families in `AI.TXT` remain contiguous and ordered correctly.
 - Related `custom.msg` and `misc.msg` lines exist when UI labels or level-up messages are expected.
 - Scripts and PID constants are updated together with the text file.

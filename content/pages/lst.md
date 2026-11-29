@@ -8,7 +8,13 @@ description: Fallout line-indexed LST files, art-list parsing, FID layout, critt
 
 **Tools:** [Text and list editing](tools.html#text-and-configuration).
 
-LST files are line-indexed tables. The first physical line is entry `0`, the second line is entry `1`, and so on. Many Fallout data structures store only an integer index; the matching LST file turns that index back into a filename, base name, script name, or other ordered entry.
+Art, script, and prototype LST files map stored identifiers to filenames. Each list family defines how its identifier selects a physical line.
+
+| List family | Value selecting the first line | Value selecting the second line |
+|---|---|---|
+| Art lists, such as `art\skilldex\skilldex.lst` | FID art index `0` | FID art index `1` |
+| `scripts\scripts.lst` | Script-list index `0` | Script-list index `1` |
+| Prototype lists, such as `proto\scenery\scenery.lst` | PID low 24 bits `1` | PID low 24 bits `2` |
 
 This page covers generic LST rules, the art LST/FID system, critter and talking-head filename construction, and common editing hazards. [`scripts.lst`](scripts_lst.html) is documented separately because its parser has script-specific metadata rules.
 
@@ -18,7 +24,6 @@ These rules are not universal to the extension: [SNDLIST.LST](sound_effects.html
 
 | Rule | Description |
 |---|---|
-| Indexing | Zero-based. Entry `0` is the first physical line in the file. |
 | Ordering | Order is data. Reordering a list changes every reference that stores a line index. |
 | Blank lines | Do not use them as visual spacing. They still occupy an index and can produce an empty entry. |
 | Line endings | Original data commonly uses CRLF. Readers should tolerate other endings, but tools should avoid needless churn. |
@@ -213,7 +218,7 @@ For fidget suffixes, `N` comes from the FID's bits `12..15`. Talking-head animat
 
 ## Prototype And Script Lists
 
-Prototype LST files under `proto\...` map PID low bits to [PRO](pro.html) filenames. They are also line-indexed tables, but they are a different namespace from art LSTs. A PID does not directly resolve through `art\...`; it resolves through `proto\...`, then the PRO header can contain an art FID.
+For a prototype list lookup, the high byte of the PID selects the object type and the low 24 bits select a one-based line in that type's list. For example, PID `0x02000031` selects line 49 of `proto\scenery\scenery.lst`, or element 48 in a zero-based array. The resulting [PRO](pro.html) file can supply an art FID for a separate art-list lookup. [CE prototype filename lookup](https://github.com/fallout2-ce/fallout2-ce/blob/93feb5df89835d3d2d579d119c63ab4a6d5ea7ff/src/proto.cc#L227-L235).
 
 `scripts.lst` maps script indexes to compiled [INT](int.html) files and can carry `local_vars=N` metadata. Because that parser differs from simple art lists, see [SCRIPTS.LST File Format](scripts_lst.html) for the full behavior.
 

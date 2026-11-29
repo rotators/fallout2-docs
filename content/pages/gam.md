@@ -98,11 +98,29 @@ Map variables are map-wide values for the currently loaded map. The [MAP file](m
 
 For a saved map, the saved-map flag is set in the MAP header, and the serialized map-variable array from the saved MAP/SAV data is preserved. In that case the map GAM file is not used to reset the current runtime values.
 
-| Situation | Map-variable source |
-|---|---|
-| Clean mapper-authored map | Initial values from `maps\NAME.GAM`, section `MAP_GLOBAL_VARS:`, after the MAP structure is read. |
-| Saved map state | Serialized map-variable array stored inside the saved MAP/SAV data. |
-| Missing or unreadable map GAM | The MAP's serialized map-variable array remains the available source; tools should tolerate this case. |
+Suppose the MAP supplies `[7, 9]` before CE checks `maps\NAME.GAM`.
+
+| Map state and GAM contents | Values after loading | Reason |
+|---|---|---|
+| Clean, file absent or cannot be opened | `[7, 9]` | The open fails before CE clears the array. |
+| Clean, empty file or no matching `MAP_GLOBAL_VARS:` header | `[]` | Opening succeeds, the old array is cleared, and the scan reaches EOF without reading entries. |
+| Clean, matching section with `first := 4;` and `second := 6;` on successive lines | `[4, 6]` | The parsed entries replace the MAP values in order. |
+| Saved map, any GAM contents | `[7, 9]` | The saved-map flag skips the GAM reader. |
+
+CE updates the map header with the resulting variable count. [CE variable reader](https://github.com/fallout2-ce/fallout2-ce/blob/93feb5df89835d3d2d579d119c63ab4a6d5ea7ff/src/game.cc#L1074-L1128) and [clean-map load path](https://github.com/fallout2-ce/fallout2-ce/blob/93feb5df89835d3d2d579d119c63ab4a6d5ea7ff/src/map.cc#L1046-L1065).
+
+### Fallout 1 map VAR files
+
+Some Fallout 1 maps ship with a companion `.VAR` text file. Both `MAPS\JUNKKILL.VAR` and `MAPS\JUNKKILL.GAM` in the game's `MASTER.DAT` start with `MAP_GLOBAL_VARS:` and assign one initial integer per line. Their contents differ even for the same map.
+
+| Zero-based slot | JUNKKILL.VAR (7 entries) | JUNKKILL.GAM (10 entries) |
+|---|---|---|
+| 0 | `Sinthia_dead := 0;` | `Sinthia_dead := 0;` |
+| 1 | `raider_dead := 0;` | `raider_status := 0;` |
+| 6 | `got_Gizmo := 0;` | `got_Gizmo := 0;` |
+| 7–9 | End of file | `hodiction`, `dude_messing_with_Killians_door`, `dude_messing_with_Killians_home`, all initially zero |
+
+To change a clean map's initial values, edit the matching `.GAM`. The Fallout 1 loader derives that extension from the map filename and requests the `MAP_GLOBAL_VARS:` section. When indexing both resources, keep each filename and its declaration order. For example, label runtime slot 1 from the GAM and retain `raider_dead` as the name in the VAR. A saved map retains its serialized values when revisited. [Fallout 1 clean-map load path](https://github.com/alexbatalov/fallout1-ce/blob/f33143d0db9066d4c654464f66aba58871e4c81e/src/game/map.cc#L995-L1011)
 
 ### Map load lifecycle
 

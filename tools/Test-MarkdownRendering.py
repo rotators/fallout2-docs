@@ -27,6 +27,16 @@ with tempfile.TemporaryDirectory(prefix='fodocs-markdown-') as temporary:
     pages.mkdir(parents=True)
     source = '\n\n'.join(markdown for markdown, _ in CASES)
     source += '\n\nBefore heading\n## **Heading**\n\nBefore table\n| Label | Value |\n|---|---|\n| **Game flags** | *value* |\n\n- **List label**\n\n```text\n**END-DISK** _literal_\n```\n'
+    source += r'''
+| Helper/opcode | Behavior |
+|---|---|
+| `get_ini_setting` | Reads an integer via `file|section|key`. CE returns `-1` on a parse error. |
+| `get_ini_string` | Reads a string via `file|section|key`. |
+| Escaped \| pipe | ``a`|b`` |
+| Unmatched ` | Still a separate cell |
+|| Empty first cell |
+| Empty last cell ||
+'''
     (pages / 'index.md').write_text('---\ntitle: Rendering\noutput: index.html\ntoc: auto\n---\n\n' + source, encoding='utf-8')
     subprocess.run(['dotnet', str(DLL), '--root', str(root), '--clean'], check=True, capture_output=True)
     html = (root / '_site/index.html').read_text(encoding='utf-8')
@@ -34,6 +44,12 @@ with tempfile.TemporaryDirectory(prefix='fodocs-markdown-') as temporary:
         assert '<p>' + expected + '</p>' in html, (markdown, expected, html)
     assert '<td><strong>Game flags</strong></td>' in html
     assert '<td><em>value</em></td>' in html
+    assert '<tr><td><code>get_ini_setting</code></td><td>Reads an integer via <code>file|section|key</code>. CE returns <code>-1</code> on a parse error.</td></tr>' in html
+    assert '<tr><td><code>get_ini_string</code></td><td>Reads a string via <code>file|section|key</code>.</td></tr>' in html
+    assert '<tr><td>Escaped | pipe</td><td><code>a`|b</code></td></tr>' in html
+    assert '<tr><td>Unmatched `</td><td>Still a separate cell</td></tr>' in html
+    assert '<tr><td></td><td>Empty first cell</td></tr>' in html
+    assert '<tr><td>Empty last cell</td><td></td></tr>' in html
     assert '<strong>List label</strong>' in html
     assert '<code class="language-text">**END-DISK** _literal_</code>' in html
     assert html.index('<p>Before heading</p>') < html.index('<h2 id="heading">')

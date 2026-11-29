@@ -72,59 +72,22 @@ dotnet run --project tools/FoDocs.Generator -- --clean
 The output is written to `_site/`. Generated files and .NET build artifacts are
 ignored by Git.
 
+For a separate preview, pass `--output` with a new or empty directory under the
+repository root. The generator adds an empty `.fodocs-output/` directory there
+so subsequent `--clean` builds can recognize it. A populated custom directory
+without this marker can receive an incremental build, but cleaning it is refused.
+
 Validate the generated site:
 
 ```powershell
 tools\Validate-Site.ps1
 ```
 
-The validation script checks generated pages, local links and anchors, automatic
+The validation script checks generated pages, unique IDs, local links and anchors, automatic
 TOCs, full-width page flags, and leftover root-level generated HTML files.
 
-Current generated pages:
-
-- `aaf.html` from `content/pages/aaf.md`
-- `acm.html` from `content/pages/acm.md`
-- `ai_txt.html` from `content/pages/ai_txt.md`
-- `anim_names.html` from `content/pages/anim_names.md`
-- `bio.html` from `content/pages/bio.md`
-- `cfg.html` from `content/pages/cfg.md`
-- `criticals.html` from `content/pages/criticals.md`
-- `dat.html` from `content/pages/dat.md`
-- `elevators.html` from `content/pages/elevators.md`
-- `fallout2_re.html` from `content/pages/fallout2_re.md` and `content/data/fallout2_re.tsv`
-- `fo1in2.html` from `content/pages/fo1in2.md`
-- `fo_colors.html` from `content/pages/fo_colors.md`
-- `fon.html` from `content/pages/fon.md`
-- `frm.html` from `content/pages/frm.md`
-- `gam.html` from `content/pages/gam.md`
-- `gcd.html` from `content/pages/gcd.md`
-- `hrp.html` from `content/pages/hrp.md`
-- `index.html` from `content/pages/index.md`
-- `int.html` from `content/pages/int.md`
-- `lip.html` from `content/pages/lip.md`
-- `lst.html` from `content/pages/lst.md`
-- `map.html` from `content/pages/map.md`
-- `mods.html` from `content/pages/mods.md`
-- `msk.html` from `content/pages/msk.md`
-- `msg.html` from `content/pages/msg.md`
-- `mve.html` from `content/pages/mve.md`
-- `pal.html` from `content/pages/pal.md`
-- `party_txt.html` from `content/pages/party_txt.md`
-- `pipboy_txt.html` from `content/pages/pipboy_txt.md`
-- `pro.html` from `content/pages/pro.md`
-- `rix.html` from `content/pages/rix.md`
-- `savegame.html` from `content/pages/savegame.md`
-- `scripts_lst.html` from `content/pages/scripts_lst.md`
-- `sfall_refs.html` from `content/pages/sfall_refs.md` and `content/data/sfall_refs.tsv`
-- `ssl.html` from `content/pages/ssl.md`
-- `structs.html` from `content/pages/structs.md`
-- `symbols.html` from `content/pages/symbols.md` and `content/data/symbols.tsv`
-- `sve.html` from `content/pages/sve.md`
-- `tools.html` from `content/pages/tools.md`
-- `worldmap_config.html` from `content/pages/worldmap_config.md`
-- `worldmap_dat.html` from `content/pages/worldmap_dat.md`
-- `docs-generator.html` from `content/pages/docs-generator.md`
+Browse the [site index](https://fodev.net/files/fo2/) by topic, or see the
+[Markdown sources](content/pages/) for the current page inventory.
 
 Source work should happen under `content/pages`, and the generated `_site/`
 directory is the best target for checking pages before publishing.

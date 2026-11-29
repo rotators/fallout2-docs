@@ -41,8 +41,6 @@ offset or database; these resources are not a current source-code reference.
 
 [Symbols](hrp.html)
 
-<a id="watcom"></a>
-
 ## Watcom
 
 [Watcom](https://en.wikipedia.org/wiki/Watcom_C/C%2B%2B) is the compiler that was used to compile both Fallout 1 and 2.
@@ -58,8 +56,6 @@ eax->func(edx, ebx, ecx, push...)
 func(eax, edx, ebx, ecx, push...)
 
 [Read more](https://web.archive.org/web/20150503230850/http://openwatcom.org/index.php/Calling_Conventions#Specifying_Calling_Conventions)
-
-<a id="asm"></a>
 
 ## ASM
 
@@ -79,7 +75,7 @@ func(eax, edx, ebx, ecx, push...)
 
 [x64dbg - debugger](https://x64dbg.com/)
 
-[IDA 7 freeware - disassembler/debugger](https://www.hex-rays.com/products/ida/support/download_freeware/)
+[IDA Free - disassembler/debugger](https://hex-rays.com/ida-free)
 
 [IDA 5 - Old version of IDA, suitable for DOS reversing](https://www.scummvm.org/news/20180331/)
 
@@ -87,7 +83,7 @@ func(eax, edx, ebx, ecx, push...)
 
 [HxD - Freeware Hex Editor and Disk Editor ( alternatives](https://mh-nexus.de/en/hxd/))
 
-[DLL Export Viewer v1.66](https://nirsoft.net/utils/dll_export_viewer.html)
+[DLL Export Viewer v1.66](https://www.nirsoft.net/utils/dll_export_viewer.html)
 
 [Scylla - Imports viewer](https://github.com/NtQuery/Scylla)
 
@@ -109,4 +105,3 @@ CE and RE source projects for engine research.
 `idbtool.exe --enums Fallout2.idb > enums.txt`
 
 `idbtool.exe --names Fallout2.idb > names.txt`
-

@@ -22,10 +22,12 @@ Save slots are stored below `SAVEGAME\SLOT01` through `SAVEGAME\SLOT10`. Paths a
 |---|---|
 | `SAVEGAME\SLOT##\SAVE.DAT` | Main save stream: header, player/global state, worldmap state, party state, queue state, and module-owned runtime data. |
 | `SAVEGAME\SLOT##\*.SAV` | Compressed saved-map files copied from temporary `MAPS\*.SAV` files. Names match the map save names listed inside handler 3 of `SAVE.DAT`. |
-| `SAVEGAME\SLOT##\AUTOMAP.SAV` | Compressed copy of `MAPS\AUTOMAP.DB`. The size of the uncompressed automap database is also written in handler 3. |
+| `SAVEGAME\SLOT##\AUTOMAP.SAV` | Slot copy of `MAPS\AUTOMAP.DB`, normally gzip-compressed. Handler 3 also stores the uncompressed DB size. See the [database layout and automap viewer](automap.html). |
 | `SAVEGAME\SLOT##\proto\critters\*.pro` | Compressed saved prototype overrides for party-member critter PIDs. |
 | `SAVEGAME\SLOT##\proto\items\*.pro` | Compressed saved prototype overrides for party-member item PIDs, when a party entry points at an item prototype. |
 | `SAVEGAME\SLOT##\sfallgv.sav` | Fallout 2 CE/sfall-compatible sidecar for sfall global variables and extension sections. |
+| `SAVEGAME\SLOT##\sfallfs.sav` | [Windows sfall virtual files](#sfall-virtual-files) saved by mod scripts. |
+| `SAVEGAME\SLOT##\sfalldb.sav` | Windows sfall [map rest overrides and critter stat changes](#sfall-map-and-critter-overrides). |
 | `*.BAK` | Temporary backup files made while overwriting a slot. They are normally removed after a successful save. |
 
 The engine also uses temporary working files outside the slot. Before saving, it writes the current map state under `MAPS\*.SAV`, then compresses those files into the selected slot. When loading, it clears the working `MAPS\*.SAV` files and decompresses the slot's saved maps back into `MAPS\` before loading the current map.
@@ -169,9 +171,28 @@ Many visible stats are not stored in just one place. For example, level and expe
 
 ### Combat
 
-Handler 11 always writes the combat-state word. If the game is not in combat, that is the whole section. If combat is active, CE writes turn/free-move/experience fields, combatant counts, the dude combat id, each combatant's combat id, and per-combatant AI tracking ids for friendly-dead, last-target, last-item, and last-move state.
+Handler 11 starts with a big-endian 32-bit combat-state bitmask. If bit 0 is clear, handler 12 starts immediately after those four bytes, even if other state bits are set. If bit 0 is set, read the layout below. All offsets are relative to handler 11 and all remaining fields are big-endian signed 32-bit integers. [Combat-state test](https://github.com/alexbatalov/fallout2-ce/blob/832582349381b8ba9016d17b4cec7d1ccd812c69/src/combat.h#L79-L82) · [Combat writer](https://github.com/alexbatalov/fallout2-ce/blob/832582349381b8ba9016d17b4cec7d1ccd812c69/src/combat.cc#L2214-L2245)
 
-On load, if the combat-state word says the game is not in combat, CE only clears invalid `whoHitMe` pointers for critters. If it is in combat, it rebuilds the combat list from current-elevation critters and resolves saved combat ids back to objects.
+| Offset | Field |
+|---|---|
+| `0x00` | Combat-state bitmask |
+| `0x04`, `0x08`, `0x0C` | Turn running, free movement, accumulated combat experience |
+| `0x10`, `0x14`, `0x18` | Combatant count, noncombatant count, total critters on this elevation (`N`) |
+| `0x1C` | Player combat ID |
+| `0x20` | Array of `N` combat IDs, in combat-list order |
+| `0x20 + 4*N` | Array of `N` AI records in the same order. Each contains the object IDs of the dead ally, last target and last item (each may be −1), then the integer `lastMove`. |
+
+For example, this active save has two critters with combat IDs 0 and 1. The first critter's last target has map object ID 42. Each group below is one four-byte word in disk order.
+
+```text
+0000  00000001 00000001 00000000 00000000  state, turn running, free move, XP
+0010  00000002 00000000 00000002 00000000  combatants, noncombatants, N, player CID
+0020  00000000 00000001                    both combat IDs
+0028  FFFFFFFF 0000002A FFFFFFFF 00000000  first AI record
+0038  FFFFFFFF FFFFFFFF FFFFFFFF 00000000  second AI record
+```
+
+Handler 12 begins at `0x48` here, or `32 + 20*N` bytes from the start of an active handler 11. Check that `N` fits the available bytes before advancing. On load, CE checks the current elevation's critter count, reorders the list by saved combat ID, then resolves the AI object IDs by type. The last move is a value and consumes one word even when all three references are absent. [Combat loader](https://github.com/alexbatalov/fallout2-ce/blob/832582349381b8ba9016d17b4cec7d1ccd812c69/src/combat.cc#L2109-L2206)
 
 ### Party AI
 
@@ -217,7 +238,37 @@ repeat event_count:
     event-specific payload
 ```
 
-The payload depends on the event type's registered write/read functions. This is where delayed script events, radiation/poison/drug events, explosion actions, and other scheduled runtime behavior can be preserved. An external parser that cannot decode a particular event type cannot safely skip it unless it knows that event type's payload size.
+All fields in this section are big-endian. Each entry starts with the 12-byte header above. The type determines how many bytes to consume after the owner ID. There is no entry length. [Fallout 2 event dispatch table](https://github.com/alexbatalov/fallout2-ce/blob/832582349381b8ba9016d17b4cec7d1ccd812c69/src/queue.cc#L53-L69) · [Queue writer](https://github.com/alexbatalov/fallout2-ce/blob/832582349381b8ba9016d17b4cec7d1ccd812c69/src/queue.cc#L191-L232)
+
+| Type | Event | Payload bytes | Signed 32-bit fields in disk order |
+|---|---|---|---|
+| 0 | Drug effect | 24 | Three stat IDs, then three corresponding modifiers. The drug PID occupies no bytes here. |
+| 1 | Knockout | 0 | None |
+| 2 | Withdrawal | 12 | Start flag (nonzero starts withdrawal, zero ends it), drug PID, perk ID |
+| 3 | Script timer | 8 | Script ID (`sid`), fixed parameter (`fixedParam`) |
+| 4 | Game time | 0 | None |
+| 5 | Poison | 0 | None |
+| 6 | Radiation | 8 | Radiation level, healing flag |
+| 7 | Flare | 0 | None |
+| 8 | Explosion | 0 | None |
+| 9 | Item trickle | 0 | None |
+| 10 | Sneak | 0 | None |
+| 11 | Explosion failure | 0 | None |
+| 12 | Map update | 0 | None |
+| 13 | Ambient sound effect | 0 | None |
+
+The payload sizes above come from the individual serializers. In particular, the in-memory drug event contains an extra PID. Newer CE saves can store those PIDs separately in `sfallgv.sav`. [Drug effect writer](https://github.com/alexbatalov/fallout2-ce/blob/832582349381b8ba9016d17b4cec7d1ccd812c69/src/item.cc#L2908-L2916) · [Withdrawal writer](https://github.com/alexbatalov/fallout2-ce/blob/832582349381b8ba9016d17b4cec7d1ccd812c69/src/item.cc#L3028-L3037) · [Script timer writer](https://github.com/alexbatalov/fallout2-ce/blob/832582349381b8ba9016d17b4cec7d1ccd812c69/src/scripts.cc#L825-L833) · [Radiation writer](https://github.com/alexbatalov/fallout2-ce/blob/832582349381b8ba9016d17b4cec7d1ccd812c69/src/critter.cc#L667-L675)
+
+This two-entry example uses offsets relative to the start of handler 24. After the count, a script timer for object 42 supplies two words of its own. The following poison event ends immediately after its owner ID.
+
+```text
+0000  00000002                                count = 2
+0004  00000064 00000003 0000002A              time = 100, script timer, owner = 42
+0010  04000001 00000007                       sid = 0x04000001, fixedParam = 7
+0018  000000C8 00000005 0000002A              time = 200, poison, owner = 42
+```
+
+Handler 25 starts at relative offset `0x24` in this example. Stop on an unknown event type or a short payload. Guessing its size would move the cursor for every subsequent handler.
 
 ### Interface, Movies, Preferences, Automap Flags
 
@@ -232,9 +283,63 @@ These handlers are small but useful for save editors:
 
 ## sfallgv.sav
 
-Fallout 2 CE writes an optional `sfallgv.sav` file after `SAVE.DAT`. In CE, the file begins with sfall global-variable data through `sfall_gl_vars_save`. CE then writes placeholder zero sections for several sfall-compatible extension blocks: next object id, added years, fake traits, fake perks, fake selectable perks, old array data, new array data, and drug pid data.
+The optional `sfallgv.sav` sits beside `SAVE.DAT` in the slot directory. The following layout describes the **fallout2-ce/fallout2-ce** writer at revision `93feb5d`. Read the sections in order. Byte order changes within the file. Fields marked **native** are raw in-memory integers, little-endian on x86/x64.
 
-When loading, CE only reads the sfall global variables and silently ignores the remaining sections. Full sfall builds may use more of this file. Treat it as a sidecar extension format, not as a section inside `SAVE.DAT`.
+| Order | Section | Bytes on disk |
+|---|---|---|
+| 1 | sfall globals | Native 32-bit count, then one 16-byte record per global. Each record holds a native 64-bit key, a signed 32-bit value and a reserved 32-bit word written as zero. An eight-byte string key occupies the key bytes directly. |
+| 2 | Next unique object ID | One big-endian 32-bit counter. The loader restores it for future object allocation. |
+| 3 | Compatibility fields | Four 32-bit zero words for added years, fake trait count, fake perk count and fake selectable perk count, in that order. |
+| 4 | Saved arrays | Native 32-bit zero for the old-format count, then the native 32-bit number of saved arrays. Each array has a typed key, 32-bit flags, a 32-bit flat element count and that many typed elements. Associative arrays store alternating keys and values. |
+| 5 | Queued drug-effect prototype IDs | Little-endian signed 32-bit count, followed by that many little-endian 32-bit PIDs in event order. |
+
+Each array element starts with a native 32-bit type. Types `1` (integer) and `2` (float) carry four payload bytes. Type `3` (string) carries a native 32-bit byte length followed by the string, including its terminating zero in that length. The writer serializes pointer values as integer zero. [Global records](https://github.com/fallout2-ce/fallout2-ce/blob/93feb5df89835d3d2d579d119c63ab4a6d5ea7ff/src/sfall_global_vars.cc#L14-L100) · [Typed elements and array records](https://github.com/fallout2-ce/fallout2-ce/blob/93feb5df89835d3d2d579d119c63ab4a6d5ea7ff/src/sfall_arrays.cc#L893-L1119)
+
+The reader accepts an older file ending after the globals and uses the starting object ID. If the counter is present but the four compatibility words end early, it restores the counter and stops. After those four words it expects the array header. The drug list is optional. A partial list is discarded as a whole because each PID belongs to the event at the same position. [CE sidecar writer and reader](https://github.com/fallout2-ce/fallout2-ce/blob/93feb5df89835d3d2d579d119c63ab4a6d5ea7ff/src/sfall_ext.cc#L149-L244)
+
+The **alexbatalov/fallout2-ce** revision `8325823` writes eight zero words after the globals and reads only the globals. An editor that only changes a global value can patch the four value bytes in its record and preserve the entire suffix. Replacing that suffix with zeros would erase populated sections in a newer save. [Older writer](https://github.com/alexbatalov/fallout2-ce/blob/832582349381b8ba9016d17b4cec7d1ccd812c69/src/loadsave.cc#L1619-L1675) · [Older reader](https://github.com/alexbatalov/fallout2-ce/blob/832582349381b8ba9016d17b4cec7d1ccd812c69/src/loadsave.cc#L1756-L1772)
+
+## sfall map and critter overrides
+
+Windows sfall 4.4.2 writes `sfalldb.sav` directly beside `SAVE.DAT`. It records where the party can rest and which individual critters have modified stats. Read the uncompressed file from offset zero. Counts are unsigned little-endian 32-bit integers. [sfall slot writer](https://github.com/sfall-team/sfall/blob/b8fe8cb4e309d3cf74fbed58a22cc581a00bd090/sfall/Modules/LoadGameHook.cpp#L166-L176)
+
+| Order | Field | Bytes following the field |
+|---|---|---|
+| 1 | Map rest count | 8 bytes per entry. A 32-bit map ID precedes four signed bytes. Elevations 0, 1 and 2 use the first three bytes in order. `FF` keeps the default, `00` disallows rest, and `01` allows it. Preserve the fourth byte. |
+| 2 | Base stat count | 20 bytes per entry, each holding one base stat change. |
+| 3 | Bonus stat count | 20 bytes per entry, in the same layout as the base changes. |
+| 4 | Four-byte version marker | End of file for this writer. The bytes are `CC`, major, minor, build. |
+
+Each stat entry holds five signed little-endian 32-bit words in order: unique object ID, prototype ID, stat index, current value, and value before the change. The object ID identifies the individual critter. Keep base and bonus changes in their respective lists, even when both name the same critter and stat. [Map record writer](https://github.com/sfall-team/sfall/blob/b8fe8cb4e309d3cf74fbed58a22cc581a00bd090/sfall/Modules/Worldmap.cpp#L534-L566) · [Rest override values](https://github.com/sfall-team/sfall/blob/b8fe8cb4e309d3cf74fbed58a22cc581a00bd090/sfall/Modules/Worldmap.cpp#L609-L647) · [Stat record definition and writer](https://github.com/sfall-team/sfall/blob/b8fe8cb4e309d3cf74fbed58a22cc581a00bd090/sfall/Modules/CritterStats.cpp)
+
+This 36-byte example changes base Strength (stat 0) from 5 to 7 for object 42, critter PID `0x01000001`.
+
+```text
+0000  00 00 00 00               map rest count = 0
+0004  01 00 00 00               base stat count = 1
+0008  2A 00 00 00  01 00 00 01  object ID, prototype ID
+0010  00 00 00 00  07 00 00 00  stat index, current value
+0018  05 00 00 00               previous value
+001C  00 00 00 00               bonus stat count = 0
+0020  CC 04 04 02               sfall 4.4.2 marker
+```
+
+For this writer, three empty lists yield a 16-byte file. Locate the marker by walking the counts and checking that each list fits in the remaining bytes. The sfall loader also accepts older data ending after the map records when it cannot read a base stat count. [Stat reader](https://github.com/sfall-team/sfall/blob/b8fe8cb4e309d3cf74fbed58a22cc581a00bd090/sfall/Modules/CritterStats.cpp#L441-L478)
+
+## sfall virtual files
+
+Windows sfall stores persistent virtual files in `sfallfs.sav` beside `SAVE.DAT`. The save hook skips this sidecar when the virtual filesystem contains no files beyond sfall's internal entries. Otherwise the serializer writes only entries marked for saving that have a data buffer, so a present sidecar can contain a count of zero. [Slot writer](https://github.com/sfall-team/sfall/blob/b8fe8cb4e309d3cf74fbed58a22cc581a00bd090/sfall/Modules/LoadGameHook.cpp#L175-L188) · [File selection and serialization](https://github.com/sfall-team/sfall/blob/b8fe8cb4e309d3cf74fbed58a22cc581a00bd090/sfall/Modules/FileSystem.cpp#L429-L463)
+
+Read one unsigned little-endian 32-bit entry count at file offset 0. Beginning at byte 4, repeat the following record for each virtual file. Offsets in the table are relative to the record start.
+
+| Offset | Width | Field |
+|---|---|---|
+| `0x00` | 4 bytes | Payload length `L`, unsigned little-endian. |
+| `0x04` | 128 bytes | Fixed filename buffer. Read the name up to its NUL terminator within these bytes. |
+| `0x84` | 4 bytes | Saved read/write position within this virtual file (`wpos`), unsigned little-endian. |
+| `0x88` | `L` bytes | Raw file contents. The next header follows immediately. |
+
+For example, consider two virtual files, `a.bin` containing `41 42 43` with cursor 1 and `b.bin` containing `10 20` with cursor 0. The count is `02 00 00 00`. The first header starts at byte 4 and its payload at 140. The second header starts at **143** and its payload at 279. The file ends at byte 281. Use the length to advance the parser and preserve each stored cursor independently. An unchanged entry can be copied as its 136 header bytes plus its payload, including unused filename bytes. Check that each header and payload fits before advancing. [In-memory field declaration](https://github.com/sfall-team/sfall/blob/b8fe8cb4e309d3cf74fbed58a22cc581a00bd090/sfall/Modules/FileSystem.cpp#L34-L40)
 
 ## Save Overwrite and Backups
 

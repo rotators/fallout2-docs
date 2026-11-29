@@ -46,15 +46,15 @@ There is no header, cue count, duration field, closing marker, or end-of-subtitl
 
 The movie system first resolves the MVE path, then derives the SVE path from the movie filename. Fallout 2 CE uses this logic:
 
-1. Resolve the movie name from the fixed movie table, such as `intro.mve`.
+1. Resolve the filename for the script movie ID, applying any [CE content override](content_config.html#sound-and-movies). ID `1` defaults to `intro.mve`.
 2. If the current language is not English, try `art\<language>\cuts\intro.mve`.
 3. If the localized movie is missing, fall back to `art\cuts\intro.mve`.
 4. If subtitles are enabled in preferences, strip the movie directory and extension.
 5. Build `text\<language>\cuts\intro.SVE`.
 
-The subtitle lookup always uses the configured text language path. It does not follow the final MVE directory. For example, a game can fall back to `art\cuts\intro.mve` while still loading `text\french\cuts\intro.SVE`.
+With French selected and `[movies] movie2=prologue.mve`, script ID `1` first tries `art\french\cuts\prologue.mve`. If only `art\cuts\prologue.mve` exists, CE plays that copy and looks for `text\french\cuts\prologue.SVE`. A subtitle file still named `intro.SVE` will be missed. ID `1` retains the intro palette `art\cuts\introsub.pal`. [CE filename and subtitle lookup](https://github.com/fallout2-ce/fallout2-ce/blob/93feb5df89835d3d2d579d119c63ab4a6d5ea7ff/src/game_movie.cc#L374-L449) and [palette selection](https://github.com/fallout2-ce/fallout2-ce/blob/93feb5df89835d3d2d579d119c63ab4a6d5ea7ff/src/game_movie.cc#L218-L225).
 
-| Movie path | Subtitle path when language is `english` |
+| Movie path | Subtitle path in the selected language |
 |---|---|
 | `art\cuts\intro.mve` | `text\english\cuts\intro.SVE` |
 | `art\cuts\credits.mve` | `text\english\cuts\credits.SVE` |
@@ -64,7 +64,7 @@ The engine checks for the SVE file before enabling subtitle rendering for normal
 
 ## Movie Table
 
-Fallout 2 CE's game-movie table has 17 entries. SVE filenames are derived from these movie basenames.
+These 17 entries show the shipped defaults. For a renamed movie, substitute the configured basename in the SVE column.
 
 | Index | MVE | SVE basename | Subtitle palette |
 |---|---|---|---|
